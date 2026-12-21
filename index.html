@@ -78,8 +78,9 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 #out .q .let{float:left;font-size:12px;font-weight:700;margin-right:3px}
 #out .q .num{color:#d50000;float:right;font-size:12px;font-weight:700;margin-left:3px}
 #out .q .mit .x{display:block;clear:both}
-#out .q .mit.solo{min-height:84px}#sl[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:2px}
+#out .q .mit.solo{min-height:84px}#sl[aria-pressed=true],#sm[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:2px}
 #out .q td{border-width:3px!important;border-style:solid!important}#out .mi td{border-color:#999}
+#out .q .mit.sm{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;min-height:84px}#out .q .mit.sm .num{position:absolute;top:3px;left:4px}#out .q .mit.sm .x{width:100%;text-align:center}
 </style>
 </head>
 <body>
@@ -114,7 +115,7 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
   <div class="row"><span style="font-size:13px">Color del título</span><input type="color" id="ct" value="#000000"></div>
   <div style="font-size:13px"><b>Pintar celdas:</b> elige un color y toca cada celda del cuadrante</div>
   <div class="row pin" id="pin"></div>
-  <div class="row"><span style="font-size:13px">Otro color</span><input type="color" id="pc" value="#ff6b6b"><button type="button" class="sec" id="bo">Borrar celda</button><button type="button" class="sec" id="sl" aria-pressed="false">Día sin M, T ni raya</button></div>
+  <div class="row"><span style="font-size:13px">Otro color</span><input type="color" id="pc" value="#ff6b6b"><button type="button" class="sec" id="bo">Borrar celda</button><button type="button" class="sec" id="sl" aria-pressed="false">Día sin M, T ni raya</button><button type="button" class="sec" id="sm" aria-pressed="false">Solo mañana centrado</button></div>
   <div class="row"><button type="button" class="sec" id="ant" aria-pressed="false">Rellenar días de mes anterior y posterior</button></div>
   <div class="row"><button id="ex">Exportar a cuadrante</button><button class="sec" id="dl">⬇ Descargar imagen</button></div>
   <div id="out"></div>
@@ -149,6 +150,7 @@ try{
   onSnapshot(ref,s=>{
     if(s.exists()){const v=s.data();data=v.dias||{};localStorage.setItem('dp',JSON.stringify(data));draw();
       if(v.libres){lib={...lib,...v.libres};localStorage.setItem('dpl',JSON.stringify(lib))}
+      if(v.solo){solo={...solo,...v.solo};localStorage.setItem('dpm',JSON.stringify(solo))}
       if(v.celdas){cel={...cel,...v.celdas};localStorage.setItem('dpx',JSON.stringify(cel))}
       if(v.export){if(v.export.ts!==lastTs){lastTs=v.export.ts;setCfg(v.export)}}render()}
     else setDoc(ref,{dias:data}).catch(()=>{});
@@ -191,11 +193,13 @@ $('m1').value=$('m2').value=ym(new Date());
 let cel=JSON.parse(localStorage.getItem('dpx')||'{}'),pincel='#ff6b6b';
 const PIN=['#e53935','#ff8a80','#fb8c00','#ffcc80','#fdd835','#fff59d','#43a047','#a5d6a7','#00897b','#80cbc4','#1e88e5','#90caf9','#3949ab','#8e24aa','#ce93d8','#d81b60','#f8bbd0','#8d6e63','#bdbdbd','#212121'];
 $('pin').innerHTML=PIN.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('');
-function elegir(c){pincel=c;$('sl').setAttribute('aria-pressed',c==='sin');document.querySelectorAll('#pin button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.c===c));$('bo').setAttribute('aria-pressed',c==='')}
+function elegir(c){pincel=c;$('sl').setAttribute('aria-pressed',c==='sin');$('sm').setAttribute('aria-pressed',c==='man');document.querySelectorAll('#pin button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.c===c));$('bo').setAttribute('aria-pressed',c==='')}
 $('pin').onclick=e=>{const x=e.target.closest('[data-c]');if(x)elegir(x.dataset.c)};
 $('pc').oninput=$('pc').onclick=()=>elegir($('pc').value);
 $('bo').onclick=()=>elegir('');
 $('sl').onclick=()=>elegir('sin');
+$('sm').onclick=()=>elegir('man');
+let solo=JSON.parse(localStorage.getItem('dpm')||'{}');
 let lib=JSON.parse(localStorage.getItem('dpl')||'{}');
 elegir(pincel);
 $('out').onclick=e=>{
@@ -204,6 +208,11 @@ $('out').onclick=e=>{
   if(pincel==='sin'){
     lib[k]=!lib[k];localStorage.setItem('dpl',JSON.stringify(lib));
     if(ref)setDoc(ref,{libres:{[k]:lib[k]}},{merge:true}).catch(()=>{});
+    return render();
+  }
+  if(pincel==='man'){
+    solo[k]=!solo[k];localStorage.setItem('dpm',JSON.stringify(solo));
+    if(ref)setDoc(ref,{solo:{[k]:solo[k]}},{merge:true}).catch(()=>{});
     return render();
   }
   cel[k]=pincel;localStorage.setItem('dpx',JSON.stringify(cel));
@@ -266,6 +275,7 @@ function legend(){
 }
 
 function dia(v,n,k){
+  if(solo[k])return `<div class="mit solo sm"><span class="num">${n}</span><span class="x">${esc(v.m)}</span></div>`;
   if(lib[k])return `<div class="mit solo"><span class="num">${n}</span>${[v.m,v.t].filter(Boolean).map(t=>`<span class="x">${esc(t)}</span>`).join('')}</div>`;
   const L=$('lab').checked,mit=(l,t,extra='')=>`<div class="mit">${extra}${L?`<b class="let">${l}</b>`:''}<span class="x">${esc(t)}</span></div>`;
   return mit('M',v.m,`<span class="num">${n}</span>`)+mit('T',v.t);
