@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Descanso Personal</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0d1b4f">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#1a2238;--ac:#1f4fd8;--bd:#d6dbe8}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1326;--card:#172040;--tx:#eef1fa;--bd:#2c3a66}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:12px;max-width:1000px;margin:auto}
+h1{font-size:22px;margin:6px 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:14px}
+button,select,input{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+button{cursor:pointer;background:var(--ac);color:#fff;border:0}
+button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .h{text-align:center;font-size:12px;font-weight:700;opacity:.7}
+.cal .d{min-height:62px;border:1px solid var(--bd);border-radius:8px;padding:4px;font-size:12px;cursor:pointer;overflow:hidden}
+.cal .d b{font-size:13px}.cal .d.f{background:#ffe9b0;color:#222}.cal .d.e{border:0;cursor:default}
+.cal .d i{display:block;font-style:normal;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.row label{font-size:13px;display:flex;flex-direction:column;gap:3px}
+.row label.i{flex-direction:row;align-items:center}
+input[type=color]{padding:0;width:38px;height:32px}
+dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);width:min(92vw,380px)}
+dialog textarea{width:100%;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+#out{background:#fff;color:#000;padding:10px;margin-top:10px;overflow-x:auto}
+.q{margin-bottom:22px}.q h2{text-align:center;font-size:20px;margin:6px 0;text-transform:uppercase}
+table.q2{border-collapse:collapse;width:100%;table-layout:fixed}
+table.q2 th{border:2px solid #000;padding:6px;font-size:14px}
+table.q2 td{border:1px solid #000;height:92px;vertical-align:top;padding:3px;font-size:13px;text-align:center;position:relative}
+td .n{color:#0000ee;font-weight:700;font-size:12px;text-align:left;display:block}
+td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
+.leg{border:2px solid #000;padding:6px 10px;margin-top:6px;font-size:14px}
+.leg b{text-decoration:underline}
+.lst{width:100%;border-collapse:collapse}.lst td,.lst th{border:1px solid #000;padding:6px;text-align:left;height:auto;font-size:14px}
+#st{font-size:12px;opacity:.7}
+</style>
+</head>
+<body>
+<h1>🛋️ Descanso Personal</h1>
+<div id="st">Conectando…</div>
+
+<div class="card">
+  <div class="nav"><button class="sec" id="pv">◀</button><b id="mt"></b><button class="sec" id="nx">▶</button></div>
+  <div class="cal" id="cal"></div>
+</div>
+
+<div class="card">
+  <b>Exportar a cuadrante</b>
+  <div class="row">
+    <label class="i"><input type="radio" name="md" value="m" checked> Por meses</label>
+    <label class="i"><input type="radio" name="md" value="f"> Fechas personalizadas</label>
+  </div>
+  <div class="row" id="rm"><label>Desde mes<input type="month" id="m1"></label><label>Hasta mes<input type="month" id="m2"></label></div>
+  <div class="row" id="rf" hidden><label>Desde<input type="date" id="f1"></label><label>Hasta<input type="date" id="f2"></label></div>
+  <div class="row">
+    <label>Título<input id="ti" value="Libranzas de personal"></label>
+    <label>Estilo<select id="es"><option value="c">Cuadrícula (como la foto)</option><option value="l">Lista de días</option></select></label>
+    <label class="i"><input type="checkbox" id="dom"> Incluir domingo</label>
+    <label class="i"><input type="checkbox" id="lab" checked> Mostrar M/T</label>
+  </div>
+  <div class="row"><span style="font-size:13px">Color de celdas con datos</span><input type="color" id="cc" value="#fff2cc">
+    <span style="font-size:13px">Color del título</span><input type="color" id="ct" value="#000000"></div>
+  <div class="row"><span style="font-size:13px">Colores por día:</span><span id="wd"></span>
+    <select id="pre"><option value="">Paleta…</option><option value="n">Naranja/verde/amarillo</option><option value="f">Frío</option><option value="b">Sin color</option></select></div>
+  <div class="row"><button id="ex">Exportar a cuadrante</button><button class="sec" id="dl">⬇ Descargar imagen</button></div>
+  <div id="out"></div>
+</div>
+
+<dialog id="dg"><form method="dialog" id="fm">
+  <b id="dt"></b>
+  <p>Mañana<textarea id="tm" rows="2"></textarea></p>
+  <p>Tarde<textarea id="tt" rows="2"></textarea></p>
+  <div class="row"><button value="ok">Guardar</button><button type="button" class="sec" id="cx">Cancelar</button></div>
+</form></dialog>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,doc,setDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {firebaseConfig} from "./firebase-config.js";
+
+const DS=['LUNES','MARTES','MIÉRCOLES','JUEVES','VIERNES','SÁBADO','DOMINGO'];
+const MS=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const key=(y,m,d)=>`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+const wk=dt=>(dt.getDay()+6)%7;
+
+let data={};try{data=JSON.parse(localStorage.getItem('dp')||'{}')}catch(e){}
+let ref=null,view=new Date();view.setDate(1);let cur=null;
+let wcol=JSON.parse(localStorage.getItem('dpc')||'null')||['#f4b183','#a9d18e','#ffd966','#9dc3e6','#f4b183','#a9d18e','#ffd966'];
+
+try{
+  const app=initializeApp(firebaseConfig),db=getFirestore(app);
+  ref=doc(db,'cuadrante','principal');$('st').textContent='☁️ Sincronizado con Firebase';
+  onSnapshot(ref,s=>{if(s.exists()){data={...data,...(s.data().dias||{})};localStorage.setItem('dp',JSON.stringify(data));draw()}},()=>$('st').textContent='Sin permisos en Firestore (guardando en este dispositivo)');
+  setDoc(ref,{dias:data},{merge:true}).catch(()=>{});
+}catch(e){$('st').textContent='Modo local'}
+
+function save(k,m,t){
+  data[k]={m,t};localStorage.setItem('dp',JSON.stringify(data));
+  if(ref)setDoc(ref,{dias:{[k]:{m,t}}},{merge:true}).catch(()=>{});
+}
+
+function draw(){
+  const y=view.getFullYear(),m=view.getMonth();$('mt').textContent=MS[m]+' '+y;
+  let h=DS.map(d=>`<div class="h">${d.slice(0,3)}</div>`).join('');
+  const off=wk(view),n=new Date(y,m+1,0).getDate();
+  for(let i=0;i<off;i++)h+='<div class="d e"></div>';
+  for(let d=1;d<=n;d++){
+    const k=key(y,m,d),v=data[k]||{},f=v.m||v.t;
+    h+=`<div class="d ${f?'f':''}" data-k="${k}" data-d="${d}"><b>${d}</b>${v.m?`<i>M: ${esc(v.m)}</i>`:''}${v.t?`<i>T: ${esc(v.t)}</i>`:''}</div>`;
+  }
+  $('cal').innerHTML=h;
+}
+$('cal').onclick=e=>{
+  const c=e.target.closest('[data-k]');if(!c)return;
+  cur=c.dataset.k;const v=data[cur]||{};
+  $('dt').textContent=`${c.dataset.d} de ${MS[view.getMonth()]} ${view.getFullYear()}`;
+  $('tm').value=v.m||'';$('tt').value=v.t||'';$('dg').showModal();
+};
+$('fm').onsubmit=()=>save(cur,$('tm').value.trim(),$('tt').value.trim());
+$('cx').onclick=()=>$('dg').close();
+$('dg').addEventListener('close',draw);
+$('pv').onclick=()=>{view.setMonth(view.getMonth()-1);draw()};
+$('nx').onclick=()=>{view.setMonth(view.getMonth()+1);draw()};
+
+// controles
+document.querySelectorAll('[name=md]').forEach(r=>r.onchange=()=>{const f=document.querySelector('[name=md]:checked').value==='f';$('rm').hidden=f;$('rf').hidden=!f});
+const ym=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+$('m1').value=$('m2').value=ym(new Date());
+$('wd').innerHTML=DS.map((d,i)=>`<input type="color" data-i="${i}" title="${d}" value="${wcol[i]}">`).join('');
+$('wd').oninput=e=>{wcol[e.target.dataset.i]=e.target.value;localStorage.setItem('dpc',JSON.stringify(wcol))};
+$('pre').onchange=e=>{
+  const P={n:['#f4b183','#a9d18e','#ffd966','#9dc3e6','#f4b183','#a9d18e','#ffd966'],f:['#9dc3e6','#b4a7d6','#a2c4c9','#9dc3e6','#b4a7d6','#a2c4c9','#9dc3e6'],b:Array(7).fill('#ffffff')}[e.target.value];
+  if(!P)return;wcol=P;localStorage.setItem('dpc',JSON.stringify(wcol));
+  document.querySelectorAll('#wd input').forEach((x,i)=>x.value=P[i]);
+};
+
+function blocks(){
+  if(document.querySelector('[name=md]:checked').value==='m'){
+    const [a,b]=$('m1').value.split('-').map(Number),[c,d]=$('m2').value.split('-').map(Number);
+    const r=[];let y=a,m=a?b-1:0;
+    while(y<c||(y===c&&m<=d-1)){r.push({s:new Date(y,m,1),e:new Date(y,m+1,0),t:MS[m].toUpperCase()+' '+y});m++;if(m>11){m=0;y++}if(r.length>36)break}
+    return r;
+  }
+  const s=new Date($('f1').value+'T00:00'),e=new Date($('f2').value+'T00:00');
+  if(isNaN(s)||isNaN(e)||e<s)return[];
+  const f=x=>x.toLocaleDateString('es-ES');
+  return[{s,e,t:`${f(s)} – ${f(e)}`}];
+}
+
+function legend(b){
+  const map={},same=b.s.getMonth()===b.e.getMonth()&&b.s.getFullYear()===b.e.getFullYear();
+  for(let x=new Date(b.s);x<=b.e;x.setDate(x.getDate()+1)){
+    const v=data[key(x.getFullYear(),x.getMonth(),x.getDate())];if(!v)continue;
+    const lab=same?x.getDate():`${x.getDate()}/${x.getMonth()+1}`;
+    [['m','M'],['t','T']].forEach(([f,l])=>{const nm=(v[f]||'').trim();if(nm)(map[nm.toUpperCase()]=map[nm.toUpperCase()]||[]).push(l+lab)});
+  }
+  const k=Object.keys(map);
+  return `<div class="leg"><b>DÍAS LIBRES:</b>${k.length?k.map(n=>`<div><b style="text-decoration:none">${esc(n)}</b>: ${map[n].join(', ')}</div>`).join(''):' <i>sin datos</i>'}</div>`;
+}
+
+function cellTxt(v){
+  const L=$('lab').checked;
+  return (v.m?`<span class="x">${L?'<small>M </small>':''}${esc(v.m)}</span>`:'')+(v.t?`<span class="x">${L?'<small>T </small>':''}${esc(v.t)}</span>`:'');
+}
+
+$('ex').onclick=()=>{
+  const B=blocks();if(!B.length){$('out').innerHTML='<p>Elige un rango válido.</p>';return}
+  const nd=$('dom').checked?7:6,col=$('cc').value,tc=$('ct').value,ti=esc($('ti').value);
+  $('out').innerHTML=B.map(b=>{
+    let body='';
+    if($('es').value==='c'){
+      const st=new Date(b.s);st.setDate(st.getDate()-wk(st));
+      body=`<table class="q2"><tr>${DS.slice(0,nd).map((d,i)=>`<th style="background:${wcol[i]}">${d}</th>`).join('')}</tr>`;
+      for(let w=new Date(st);w<=b.e;w.setDate(w.getDate()+7)){
+        body+='<tr>';
+        for(let i=0;i<nd;i++){
+          const x=new Date(w);x.setDate(w.getDate()+i);
+          if(x<b.s||x>b.e){body+='<td style="background:#f2f2f2"></td>';continue}
+          const v=data[key(x.getFullYear(),x.getMonth(),x.getDate())]||{};
+          body+=`<td style="${v.m||v.t?'background:'+col:''}"><span class="n">${x.getDate()}${x.getDate()===1?' '+MS[x.getMonth()].slice(0,3):''}</span>${cellTxt(v)}</td>`;
+        }
+        body+='</tr>';
+      }
+      body+='</table>';
+    }else{
+      body='<table class="lst">';
+      for(let x=new Date(b.s);x<=b.e;x.setDate(x.getDate()+1)){
+        const i=wk(x);if(i>=nd)continue;
+        const v=data[key(x.getFullYear(),x.getMonth(),x.getDate())]||{};
+        body+=`<tr><th style="background:${wcol[i]};width:32%">${DS[i]} ${x.getDate()}</th><td style="${v.m||v.t?'background:'+col:''}">${cellTxt(v)}</td></tr>`;
+      }
+      body+='</table>';
+    }
+    return `<div class="q"><h2 style="color:${tc}">${ti} — ${b.t}</h2>${body}${legend(b)}</div>`;
+  }).join('');
+};
+
+$('dl').onclick=async()=>{
+  if(!$('out').innerHTML.trim())$('ex').click();
+  const c=await html2canvas($('out'),{scale:2,backgroundColor:'#fff'});
+  const a=document.createElement('a');a.download='cuadrante.png';a.href=c.toDataURL('image/png');a.click();
+};
+draw();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
