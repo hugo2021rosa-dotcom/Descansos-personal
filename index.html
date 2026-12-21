@@ -69,6 +69,7 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 #out .co h2{background:var(--t);color:#fff;padding:14px;margin:0 0 6px;letter-spacing:1px}
 #out .co th{border:1px solid #555;font-size:13px}.co td,#out .co .lst td{border:1px solid #999}.co .n{color:var(--t)}
 .co .leg{border:1px solid #999;border-left:8px solid var(--t)}
+#out .q .leg{background:#fff;white-space:pre-wrap;overflow-wrap:anywhere;min-height:64px}
 </style>
 </head>
 <body>
@@ -96,6 +97,8 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
     <label class="i"><input type="checkbox" id="dom"> Incluir domingo</label>
     <label class="i"><input type="checkbox" id="lab" checked> Mostrar M/T</label>
   </div>
+  <label style="display:block;font-size:13px;margin:8px 0">Texto para el recuadro de abajo
+    <textarea id="nt" rows="4" style="display:block;width:100%;margin-top:4px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)"></textarea></label>
   <div style="font-size:13px">Colores predeterminados</div>
   <div class="row pals" id="pals"></div>
   <div style="font-size:13px">Personalizado</div>
@@ -209,15 +212,8 @@ function blocks(){
   return[{s,e,t:`${f(s)} – ${f(e)}`}];
 }
 
-function legend(b){
-  const map={},same=b.s.getMonth()===b.e.getMonth()&&b.s.getFullYear()===b.e.getFullYear();
-  for(let x=new Date(b.s);x<=b.e;x.setDate(x.getDate()+1)){
-    const v=data[key(x.getFullYear(),x.getMonth(),x.getDate())];if(!v)continue;
-    const lab=same?x.getDate():`${x.getDate()}/${x.getMonth()+1}`;
-    [['m','M'],['t','T']].forEach(([f,l])=>{const nm=(v[f]||'').trim();if(nm)(map[nm.toUpperCase()]=map[nm.toUpperCase()]||[]).push(l+lab)});
-  }
-  const k=Object.keys(map);
-  return `<div class="leg"><b>DÍAS LIBRES:</b>${k.length?k.map(n=>`<div><b style="text-decoration:none">${esc(n)}</b>: ${map[n].join(', ')}</div>`).join(''):' <i>sin datos</i>'}</div>`;
+function legend(){
+  return `<div class="leg">${esc($('nt').value)}</div>`;
 }
 
 function cellTxt(v){
@@ -253,15 +249,17 @@ function render(){
       }
       body+='</table>';
     }
-    return `<div class="q ${$('sk').value}" style="--d:${col};--t:${tc};font-family:'${$('fn').value}',sans-serif"><h2>${ti} — ${b.t}</h2>${body}${legend(b)}</div>`;
+    return `<div class="q ${$('sk').value}" style="--d:${col};--t:${tc};font-family:'${$('fn').value}',sans-serif"><h2>${ti} — ${b.t}</h2>${body}${legend()}</div>`;
   }).join('');
 }
-const IDS=['m1','m2','f1','f2','ti','es','sk','fn','cc','ct'];
+const IDS=['m1','m2','f1','f2','nt','ti','es','sk','fn','cc','ct'];
 function getCfg(){const c={md:document.querySelector('[name=md]:checked').value,dom:$('dom').checked,lab:$('lab').checked,wcol,ts:Date.now()};IDS.forEach(i=>c[i]=$(i).value);return c}
 function setCfg(c){document.querySelector(`[name=md][value=${c.md}]`).checked=true;$('rm').hidden=c.md==='f';$('rf').hidden=c.md!=='f';
-  IDS.forEach(i=>{if(c[i])$(i).value=c[i]});$('dom').checked=!!c.dom;$('lab').checked=!!c.lab;
+  IDS.forEach(i=>{if(c[i]!=null)$(i).value=c[i]});$('dom').checked=!!c.dom;$('lab').checked=!!c.lab;
   if(c.wcol){wcol=c.wcol;document.querySelectorAll('#wd input').forEach((x,i)=>x.value=wcol[i])}}
-$('ex').onclick=()=>{const c=getCfg();lastTs=c.ts;if(ref)setDoc(ref,{export:c},{merge:true}).catch(()=>{});render()};
+$('nt').value=localStorage.getItem('dpn')||'';
+$('nt').oninput=()=>{localStorage.setItem('dpn',$('nt').value);render()};
+$('ex').onclick=()=>{localStorage.setItem('dpn',$('nt').value);const c=getCfg();lastTs=c.ts;if(ref)setDoc(ref,{export:c},{merge:true}).catch(()=>{});render()};
 
 $('dl').onclick=async()=>{
   if(!$('out').innerHTML.trim())$('ex').click();
@@ -270,7 +268,7 @@ $('dl').onclick=async()=>{
   const a=document.createElement('a');a.download='cuadrante.png';a.href=c.toDataURL('image/png');a.click();
 };
 draw();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
 </script>
 </body>
 </html>
