@@ -46,7 +46,9 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 .pals{display:flex;flex-wrap:wrap;gap:8px}
 .pals button{width:58px;height:44px;border:1px solid var(--bd);padding:0;font-size:10px;color:#111;border-radius:8px}
 .pals button[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:2px}
-#out .q th{background:var(--c)}#out .q td.on{background:var(--d)}#out .q td.o{background:#f2f2f2}
+#out .q th{background:var(--c)}#out td[data-k]{cursor:pointer}#out td[data-k] .n,#out td[data-k] small{color:inherit}
+.pin button{width:36px;height:36px;border:1px solid var(--bd);padding:0}
+.pin button[aria-pressed=true],#bo[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:2px}#out .q td.o{background:#f2f2f2}
 #out .q h2{color:var(--t)}
 /* Ejecutivo */
 .ej h2{text-align:left!important;border-bottom:4px solid var(--t);padding-bottom:8px}
@@ -101,10 +103,10 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
     <textarea id="nt" rows="4" style="display:block;width:100%;margin-top:4px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)"></textarea></label>
   <div style="font-size:13px">Colores predeterminados</div>
   <div class="row pals" id="pals"></div>
-  <div style="font-size:13px">Personalizado</div>
-  <div class="row"><span style="font-size:13px">Color de celdas con datos</span><input type="color" id="cc" value="#fff2cc">
-    <span style="font-size:13px">Color del título</span><input type="color" id="ct" value="#000000"></div>
-  <div class="row"><span style="font-size:13px">Colores por día:</span><span id="wd"></span></div>
+  <div class="row"><span style="font-size:13px">Color del título</span><input type="color" id="ct" value="#000000"></div>
+  <div style="font-size:13px"><b>Pintar celdas:</b> elige un color y toca cada celda del cuadrante</div>
+  <div class="row pin" id="pin"></div>
+  <div class="row"><span style="font-size:13px">Otro color</span><input type="color" id="pc" value="#ff6b6b"><button type="button" class="sec" id="bo">Borrar celda</button></div>
   <div class="row"><button id="ex">Exportar a cuadrante</button><button class="sec" id="dl">⬇ Descargar imagen</button></div>
   <div id="out"></div>
 </div>
@@ -137,7 +139,8 @@ try{
   ref=doc(db,'cuadrante','principal');$('st').textContent='☁️ Sincronizado con Firebase';
   onSnapshot(ref,s=>{
     if(s.exists()){const v=s.data();data=v.dias||{};localStorage.setItem('dp',JSON.stringify(data));draw();
-      if(v.export){if(v.export.ts!==lastTs){lastTs=v.export.ts;setCfg(v.export)}render()}}
+      if(v.celdas){cel={...cel,...v.celdas};localStorage.setItem('dpx',JSON.stringify(cel))}
+      if(v.export){if(v.export.ts!==lastTs){lastTs=v.export.ts;setCfg(v.export)}}render()}
     else setDoc(ref,{dias:data}).catch(()=>{});
   },()=>$('st').textContent='Sin permisos en Firestore (guardando en este dispositivo)');
 }catch(e){$('st').textContent='Modo local'}
@@ -166,7 +169,7 @@ $('cal').onclick=e=>{
 };
 $('fm').onsubmit=()=>save(cur,$('tm').value.trim(),$('tt').value.trim());
 $('cx').onclick=()=>$('dg').close();
-$('dg').addEventListener('close',draw);
+$('dg').addEventListener('close',()=>{draw();render()});
 $('pv').onclick=()=>{view.setMonth(view.getMonth()-1);draw()};
 $('nx').onclick=()=>{view.setMonth(view.getMonth()+1);draw()};
 
@@ -174,8 +177,26 @@ $('nx').onclick=()=>{view.setMonth(view.getMonth()+1);draw()};
 document.querySelectorAll('[name=md]').forEach(r=>r.onchange=()=>{const f=document.querySelector('[name=md]:checked').value==='f';$('rm').hidden=f;$('rf').hidden=!f});
 const ym=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
 $('m1').value=$('m2').value=ym(new Date());
-$('wd').innerHTML=DS.map((d,i)=>`<input type="color" data-i="${i}" title="${d}" value="${wcol[i]}">`).join('');
-$('wd').oninput=e=>{wcol[e.target.dataset.i]=e.target.value;localStorage.setItem('dpc',JSON.stringify(wcol))};
+// pintar celdas una a una
+let cel=JSON.parse(localStorage.getItem('dpx')||'{}'),pincel='#ff6b6b';
+const PIN=['#e53935','#ff8a80','#fb8c00','#ffcc80','#fdd835','#fff59d','#43a047','#a5d6a7','#00897b','#80cbc4','#1e88e5','#90caf9','#3949ab','#8e24aa','#ce93d8','#d81b60','#f8bbd0','#8d6e63','#bdbdbd','#212121'];
+$('pin').innerHTML=PIN.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('');
+function elegir(c){pincel=c;document.querySelectorAll('#pin button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.c===c));$('bo').setAttribute('aria-pressed',c==='')}
+$('pin').onclick=e=>{const x=e.target.closest('[data-c]');if(x)elegir(x.dataset.c)};
+$('pc').oninput=$('pc').onclick=()=>elegir($('pc').value);
+$('bo').onclick=()=>elegir('');
+elegir(pincel);
+$('out').onclick=e=>{
+  const t=e.target.closest('td[data-k]');if(!t)return;
+  const k=t.dataset.k;cel[k]=pincel;localStorage.setItem('dpx',JSON.stringify(cel));
+  if(ref)setDoc(ref,{celdas:{[k]:pincel}},{merge:true}).catch(()=>{});
+  render();
+};
+function celda(k){
+  const c=cel[k];if(!c)return `data-k="${k}"`;
+  const n=parseInt(c.slice(1),16),osc=(n>>16)*.299+(n>>8&255)*.587+(n&255)*.114<140;
+  return `data-k="${k}" style="background:${c};color:${osc?'#fff':'#000'}"`;
+}
 // nombre, 4 colores de cabecera, celdas, título
 const PAL=[
  ['Marino','#c9d6ee','#aebfe0','#c9d6ee','#aebfe0','#eaf0fb','#14285a'],
@@ -187,17 +208,27 @@ const PAL=[
  ['Lavanda','#ddd3ee','#c8b9e3','#ddd3ee','#c8b9e3','#f2eef9','#45327a'],
  ['Terracota','#f2d0bd','#e8b59a','#f2d0bd','#e8b59a','#fbeee7','#8a3b1c'],
  ['Cielo','#cfe6fa','#b0d5f5','#cfe6fa','#b0d5f5','#ebf5fd','#1565a8'],
+ ['Rojo','#f5b5b5','#ef9a9a','#f5b5b5','#ef9a9a','#fdecec','#b71c1c'],
+ ['Rojo intenso','#ff8a80','#ff6f61','#ff8a80','#ff6f61','#ffe9e6','#d50000'],
+ ['Naranja','#ffd4a3','#ffbd73','#ffd4a3','#ffbd73','#fff3e6','#c25400'],
+ ['Amarillo','#fff1a8','#ffe66d','#fff1a8','#ffe66d','#fffbe3','#7a6000'],
+ ['Verde','#c8e6c9','#a5d6a7','#c8e6c9','#a5d6a7','#eef8ee','#1b5e20'],
+ ['Turquesa','#b2ebe4','#80deea','#b2ebe4','#80deea','#e6faf8','#00695c'],
+ ['Azul real','#bbcdf7','#9bb4f2','#bbcdf7','#9bb4f2','#ebf0fd','#1a3fb0'],
+ ['Morado','#dcc2ee','#c9a3e6','#dcc2ee','#c9a3e6','#f5edfa','#6a1b9a'],
+ ['Rosa','#f8c8dc','#f4a6c4','#f8c8dc','#f4a6c4','#fdedf3','#ad1457'],
+ ['Chocolate','#dfcabd','#cdae9b','#dfcabd','#cdae9b','#f5ede8','#4e342e'],
+ ['Oro','#f0dfa8','#e3ca75','#f0dfa8','#e3ca75','#fbf5e1','#8a6d1d'],
  ['Colores','#f4b183','#a9d18e','#ffd966','#9dc3e6','#fff2cc','#000000']];
 $('pals').innerHTML=PAL.map((p,i)=>`<button type="button" data-p="${i}" style="background:linear-gradient(${p[6]} 0 35%,${p[2]} 35%)"><br>${p[0]}</button>`).join('');
 $('pals').onclick=e=>{
   const x=e.target.closest('[data-p]');if(!x)return;
-  const p=PAL[x.dataset.p];wcol=[0,1,2,3,4,5,6].map(i=>p[1+i%4]);$('cc').value=p[5];$('ct').value=p[6];
+  const p=PAL[x.dataset.p];wcol=[0,1,2,3,4,5,6].map(i=>p[1+i%4]);$('ct').value=p[6];
   localStorage.setItem('dpc',JSON.stringify(wcol));
-  document.querySelectorAll('#wd input').forEach((q,i)=>q.value=wcol[i]);
   document.querySelectorAll('#pals button').forEach(q=>q.setAttribute('aria-pressed',q===x));
   render();
 };
-['es','sk','fn','cc','ct'].forEach(i=>$(i).addEventListener('change',()=>render()));
+['es','sk','fn','ct'].forEach(i=>$(i).addEventListener('change',()=>render()));
 
 function blocks(){
   if(document.querySelector('[name=md]:checked').value==='m'){
@@ -223,7 +254,7 @@ function cellTxt(v){
 
 function render(){
   const B=blocks();if(!B.length){$('out').innerHTML='<p>Elige un rango válido.</p>';return}
-  const nd=$('dom').checked?7:6,col=$('cc').value,tc=$('ct').value,ti=esc($('ti').value);
+  const nd=$('dom').checked?7:6,tc=$('ct').value,ti=esc($('ti').value);
   $('out').innerHTML=B.map(b=>{
     let body='';
     if($('es').value==='c'){
@@ -234,8 +265,8 @@ function render(){
         for(let i=0;i<nd;i++){
           const x=new Date(w);x.setDate(w.getDate()+i);
           if(x<b.s||x>b.e){body+='<td class="o"></td>';continue}
-          const v=data[key(x.getFullYear(),x.getMonth(),x.getDate())]||{};
-          body+=`<td class="${v.m||v.t?'on':''}"><span class="n">${x.getDate()}</span>${cellTxt(v)}</td>`;
+          const k=key(x.getFullYear(),x.getMonth(),x.getDate()),v=data[k]||{};
+          body+=`<td ${celda(k)}><span class="n">${x.getDate()}</span>${cellTxt(v)}</td>`;
         }
         body+='</tr>';
       }
@@ -244,19 +275,19 @@ function render(){
       body='<table class="lst">';
       for(let x=new Date(b.s);x<=b.e;x.setDate(x.getDate()+1)){
         const i=wk(x);if(i>=nd)continue;
-        const v=data[key(x.getFullYear(),x.getMonth(),x.getDate())]||{};
-        body+=`<tr><th style="--c:${wcol[i]};width:32%">${DS[i]} ${x.getDate()}</th><td class="${v.m||v.t?'on':''}">${cellTxt(v)}</td></tr>`;
+        const k=key(x.getFullYear(),x.getMonth(),x.getDate()),v=data[k]||{};
+        body+=`<tr><th style="--c:${wcol[i]};width:32%">${DS[i]} ${x.getDate()}</th><td ${celda(k)}>${cellTxt(v)}</td></tr>`;
       }
       body+='</table>';
     }
-    return `<div class="q ${$('sk').value}" style="--d:${col};--t:${tc};font-family:'${$('fn').value}',sans-serif"><h2>${ti} — ${b.t}</h2>${body}${legend()}</div>`;
+    return `<div class="q ${$('sk').value}" style="--t:${tc};font-family:'${$('fn').value}',sans-serif"><h2>${ti} — ${b.t}</h2>${body}${legend()}</div>`;
   }).join('');
 }
-const IDS=['m1','m2','f1','f2','nt','ti','es','sk','fn','cc','ct'];
+const IDS=['m1','m2','f1','f2','nt','ti','es','sk','fn','ct'];
 function getCfg(){const c={md:document.querySelector('[name=md]:checked').value,dom:$('dom').checked,lab:$('lab').checked,wcol,ts:Date.now()};IDS.forEach(i=>c[i]=$(i).value);return c}
 function setCfg(c){document.querySelector(`[name=md][value=${c.md}]`).checked=true;$('rm').hidden=c.md==='f';$('rf').hidden=c.md!=='f';
   IDS.forEach(i=>{if(c[i]!=null)$(i).value=c[i]});$('dom').checked=!!c.dom;$('lab').checked=!!c.lab;
-  if(c.wcol){wcol=c.wcol;document.querySelectorAll('#wd input').forEach((x,i)=>x.value=wcol[i])}}
+  if(c.wcol)wcol=c.wcol}
 $('nt').value=localStorage.getItem('dpn')||'';
 $('nt').oninput=()=>{localStorage.setItem('dpn',$('nt').value);render()};
 $('ex').onclick=()=>{localStorage.setItem('dpn',$('nt').value);const c=getCfg();lastTs=c.ts;if(ref)setDoc(ref,{export:c},{merge:true}).catch(()=>{});render()};
@@ -267,7 +298,7 @@ $('dl').onclick=async()=>{
   const c=await html2canvas($('out'),{scale:2,backgroundColor:'#fff'});
   const a=document.createElement('a');a.download='cuadrante.png';a.href=c.toDataURL('image/png');a.click();
 };
-draw();
+draw();render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
 </script>
 </body>
