@@ -78,6 +78,7 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 #out .q .let{float:left;font-size:12px;font-weight:700;margin-right:3px}
 #out .q .num{color:#d50000;float:right;font-size:12px;font-weight:700;margin-left:3px}
 #out .q .mit .x{display:block;clear:both}
+#out .q .mit.solo{min-height:84px}#sl[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -112,8 +113,8 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
   <div class="row"><span style="font-size:13px">Color del título</span><input type="color" id="ct" value="#000000"></div>
   <div style="font-size:13px"><b>Pintar celdas:</b> elige un color y toca cada celda del cuadrante</div>
   <div class="row pin" id="pin"></div>
-  <div class="row"><span style="font-size:13px">Otro color</span><input type="color" id="pc" value="#ff6b6b"><button type="button" class="sec" id="bo">Borrar celda</button></div>
-  <div class="row"><button type="button" class="sec" id="ant" aria-pressed="false">Rellenar días del mes anterior</button></div>
+  <div class="row"><span style="font-size:13px">Otro color</span><input type="color" id="pc" value="#ff6b6b"><button type="button" class="sec" id="bo">Borrar celda</button><button type="button" class="sec" id="sl" aria-pressed="false">Día sin M, T ni raya</button></div>
+  <div class="row"><button type="button" class="sec" id="ant" aria-pressed="false">Rellenar días de mes anterior y posterior</button></div>
   <div class="row"><button id="ex">Exportar a cuadrante</button><button class="sec" id="dl">⬇ Descargar imagen</button></div>
   <div id="out"></div>
 </div>
@@ -146,6 +147,7 @@ try{
   ref=doc(db,'cuadrante','principal');$('st').textContent='☁️ Sincronizado con Firebase';
   onSnapshot(ref,s=>{
     if(s.exists()){const v=s.data();data=v.dias||{};localStorage.setItem('dp',JSON.stringify(data));draw();
+      if(v.libres){lib={...lib,...v.libres};localStorage.setItem('dpl',JSON.stringify(lib))}
       if(v.celdas){cel={...cel,...v.celdas};localStorage.setItem('dpx',JSON.stringify(cel))}
       if(v.export){if(v.export.ts!==lastTs){lastTs=v.export.ts;setCfg(v.export)}}render()}
     else setDoc(ref,{dias:data}).catch(()=>{});
@@ -188,14 +190,22 @@ $('m1').value=$('m2').value=ym(new Date());
 let cel=JSON.parse(localStorage.getItem('dpx')||'{}'),pincel='#ff6b6b';
 const PIN=['#e53935','#ff8a80','#fb8c00','#ffcc80','#fdd835','#fff59d','#43a047','#a5d6a7','#00897b','#80cbc4','#1e88e5','#90caf9','#3949ab','#8e24aa','#ce93d8','#d81b60','#f8bbd0','#8d6e63','#bdbdbd','#212121'];
 $('pin').innerHTML=PIN.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('');
-function elegir(c){pincel=c;document.querySelectorAll('#pin button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.c===c));$('bo').setAttribute('aria-pressed',c==='')}
+function elegir(c){pincel=c;$('sl').setAttribute('aria-pressed',c==='sin');document.querySelectorAll('#pin button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.c===c));$('bo').setAttribute('aria-pressed',c==='')}
 $('pin').onclick=e=>{const x=e.target.closest('[data-c]');if(x)elegir(x.dataset.c)};
 $('pc').oninput=$('pc').onclick=()=>elegir($('pc').value);
 $('bo').onclick=()=>elegir('');
+$('sl').onclick=()=>elegir('sin');
+let lib=JSON.parse(localStorage.getItem('dpl')||'{}');
 elegir(pincel);
 $('out').onclick=e=>{
   const t=e.target.closest('td[data-k]');if(!t)return;
-  const k=t.dataset.k;cel[k]=pincel;localStorage.setItem('dpx',JSON.stringify(cel));
+  const k=t.dataset.k;
+  if(pincel==='sin'){
+    lib[k]=!lib[k];localStorage.setItem('dpl',JSON.stringify(lib));
+    if(ref)setDoc(ref,{libres:{[k]:lib[k]}},{merge:true}).catch(()=>{});
+    return render();
+  }
+  cel[k]=pincel;localStorage.setItem('dpx',JSON.stringify(cel));
   if(ref)setDoc(ref,{celdas:{[k]:pincel}},{merge:true}).catch(()=>{});
   render();
 };
@@ -254,12 +264,13 @@ function legend(){
   return `<div class="leg">${esc($('nt').value)}</div>`;
 }
 
-function dia(v,n){
+function dia(v,n,k){
+  if(lib[k])return `<div class="mit solo"><span class="num">${n}</span>${[v.m,v.t].filter(Boolean).map(t=>`<span class="x">${esc(t)}</span>`).join('')}</div>`;
   const L=$('lab').checked,mit=(l,t,extra='')=>`<div class="mit">${extra}${L?`<b class="let">${l}</b>`:''}<span class="x">${esc(t)}</span></div>`;
   return mit('M',v.m,`<span class="num">${n}</span>`)+mit('T',v.t);
 }
 let ant=localStorage.getItem('dpa')==='1';
-function marcarAnt(){$('ant').setAttribute('aria-pressed',ant);$('ant').textContent=ant?'Quitar días del mes anterior':'Rellenar días del mes anterior'}
+function marcarAnt(){$('ant').setAttribute('aria-pressed',ant);$('ant').textContent=ant?'Quitar días de mes anterior y posterior':'Rellenar días de mes anterior y posterior'}
 $('ant').onclick=()=>{ant=!ant;localStorage.setItem('dpa',ant?'1':'0');marcarAnt();render()};
 marcarAnt();
 
@@ -275,9 +286,9 @@ function render(){
         body+='<tr>';
         for(let i=0;i<nd;i++){
           const x=new Date(w);x.setDate(w.getDate()+i);
-          if(x>b.e||(x<b.s&&!ant)){body+='<td class="o"></td>';continue}
+          if(!ant&&(x<b.s||x>b.e)){body+='<td class="o"></td>';continue}
           const k=key(x.getFullYear(),x.getMonth(),x.getDate()),v=data[k]||{};
-          body+=`<td ${celda(k)}>${dia(v,x.getDate())}</td>`;
+          body+=`<td ${celda(k)}>${dia(v,x.getDate(),k)}</td>`;
         }
         body+='</tr>';
       }
@@ -287,7 +298,7 @@ function render(){
       for(let x=new Date(b.s);x<=b.e;x.setDate(x.getDate()+1)){
         const i=wk(x);if(i>=nd)continue;
         const k=key(x.getFullYear(),x.getMonth(),x.getDate()),v=data[k]||{};
-        body+=`<tr><th style="--c:${wcol[i]};width:32%">${DS[i]} ${x.getDate()}</th><td ${celda(k)}>${dia(v,x.getDate())}</td></tr>`;
+        body+=`<tr><th style="--c:${wcol[i]};width:32%">${DS[i]} ${x.getDate()}</th><td ${celda(k)}>${dia(v,x.getDate(),k)}</td></tr>`;
       }
       body+='</table>';
     }
