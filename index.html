@@ -101,8 +101,10 @@ let wcol=JSON.parse(localStorage.getItem('dpc')||'null')||['#f4b183','#a9d18e','
 try{
   const app=initializeApp(firebaseConfig),db=getFirestore(app);
   ref=doc(db,'cuadrante','principal');$('st').textContent='☁️ Sincronizado con Firebase';
-  onSnapshot(ref,s=>{if(s.exists()){data={...data,...(s.data().dias||{})};localStorage.setItem('dp',JSON.stringify(data));draw()}},()=>$('st').textContent='Sin permisos en Firestore (guardando en este dispositivo)');
-  setDoc(ref,{dias:data},{merge:true}).catch(()=>{});
+  onSnapshot(ref,s=>{
+    if(s.exists()){data=s.data().dias||{};localStorage.setItem('dp',JSON.stringify(data));draw()}
+    else setDoc(ref,{dias:data}).catch(()=>{});
+  },()=>$('st').textContent='Sin permisos en Firestore (guardando en este dispositivo)');
 }catch(e){$('st').textContent='Modo local'}
 
 function save(k,m,t){
