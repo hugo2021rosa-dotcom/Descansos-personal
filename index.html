@@ -46,7 +46,7 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 .pals{display:flex;flex-wrap:wrap;gap:8px}
 .pals button{width:58px;height:44px;border:1px solid var(--bd);padding:0;font-size:10px;color:#111;border-radius:8px}
 .pals button[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:2px}
-#out .q th{background:var(--c)}#out td[data-k]{cursor:pointer}#out td[data-k] .n,#out td[data-k] small{color:inherit}
+#out .q th{background:var(--c)}#out td[data-k]{cursor:pointer}
 .pin button{width:36px;height:36px;border:1px solid var(--bd);padding:0}
 .pin button[aria-pressed=true],#bo[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:2px}#out .q td.o{background:#f2f2f2}
 #out .q h2{color:var(--t)}
@@ -72,6 +72,12 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 #out .co th{border:1px solid #555;font-size:13px}.co td,#out .co .lst td{border:1px solid #999}.co .n{color:var(--t)}
 .co .leg{border:1px solid #999;border-left:8px solid var(--t)}
 #out .q .leg{background:#fff;white-space:pre-wrap;overflow-wrap:anywhere;min-height:64px}
+#out .q td[data-k]{padding:0;vertical-align:top}
+#out .q .mit{min-height:42px;padding:3px 5px;text-align:center;overflow:hidden;overflow-wrap:anywhere}
+#out .q .mit+.mit{border-top:1px solid #777}
+#out .q .let{float:left;font-size:12px;font-weight:700;margin-right:3px}
+#out .q .num{float:right;font-size:12px;font-weight:700;margin-left:3px}
+#out .q .mit .x{display:block;clear:both}
 </style>
 </head>
 <body>
@@ -107,6 +113,7 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
   <div style="font-size:13px"><b>Pintar celdas:</b> elige un color y toca cada celda del cuadrante</div>
   <div class="row pin" id="pin"></div>
   <div class="row"><span style="font-size:13px">Otro color</span><input type="color" id="pc" value="#ff6b6b"><button type="button" class="sec" id="bo">Borrar celda</button></div>
+  <div class="row"><button type="button" class="sec" id="ant" aria-pressed="false">Rellenar días del mes anterior</button></div>
   <div class="row"><button id="ex">Exportar a cuadrante</button><button class="sec" id="dl">⬇ Descargar imagen</button></div>
   <div id="out"></div>
 </div>
@@ -247,10 +254,14 @@ function legend(){
   return `<div class="leg">${esc($('nt').value)}</div>`;
 }
 
-function cellTxt(v){
-  const L=$('lab').checked;
-  return (v.m?`<span class="x">${L?'<small>M </small>':''}${esc(v.m)}</span>`:'')+(v.t?`<span class="x">${L?'<small>T </small>':''}${esc(v.t)}</span>`:'');
+function dia(v,n){
+  const L=$('lab').checked,mit=(l,t,extra='')=>`<div class="mit">${extra}${L?`<b class="let">${l}</b>`:''}<span class="x">${esc(t)}</span></div>`;
+  return mit('M',v.m,`<span class="num">${n}</span>`)+mit('T',v.t);
 }
+let ant=localStorage.getItem('dpa')==='1';
+function marcarAnt(){$('ant').setAttribute('aria-pressed',ant);$('ant').textContent=ant?'Quitar días del mes anterior':'Rellenar días del mes anterior'}
+$('ant').onclick=()=>{ant=!ant;localStorage.setItem('dpa',ant?'1':'0');marcarAnt();render()};
+marcarAnt();
 
 function render(){
   const B=blocks();if(!B.length){$('out').innerHTML='<p>Elige un rango válido.</p>';return}
@@ -264,9 +275,9 @@ function render(){
         body+='<tr>';
         for(let i=0;i<nd;i++){
           const x=new Date(w);x.setDate(w.getDate()+i);
-          if(x<b.s||x>b.e){body+='<td class="o"></td>';continue}
+          if(x>b.e||(x<b.s&&!ant)){body+='<td class="o"></td>';continue}
           const k=key(x.getFullYear(),x.getMonth(),x.getDate()),v=data[k]||{};
-          body+=`<td ${celda(k)}><span class="n">${x.getDate()}</span>${cellTxt(v)}</td>`;
+          body+=`<td ${celda(k)}>${dia(v,x.getDate())}</td>`;
         }
         body+='</tr>';
       }
@@ -276,7 +287,7 @@ function render(){
       for(let x=new Date(b.s);x<=b.e;x.setDate(x.getDate()+1)){
         const i=wk(x);if(i>=nd)continue;
         const k=key(x.getFullYear(),x.getMonth(),x.getDate()),v=data[k]||{};
-        body+=`<tr><th style="--c:${wcol[i]};width:32%">${DS[i]} ${x.getDate()}</th><td ${celda(k)}>${cellTxt(v)}</td></tr>`;
+        body+=`<tr><th style="--c:${wcol[i]};width:32%">${DS[i]} ${x.getDate()}</th><td ${celda(k)}>${dia(v,x.getDate())}</td></tr>`;
       }
       body+='</table>';
     }
@@ -284,9 +295,9 @@ function render(){
   }).join('');
 }
 const IDS=['m1','m2','f1','f2','nt','ti','es','sk','fn','ct'];
-function getCfg(){const c={md:document.querySelector('[name=md]:checked').value,dom:$('dom').checked,lab:$('lab').checked,wcol,ts:Date.now()};IDS.forEach(i=>c[i]=$(i).value);return c}
+function getCfg(){const c={md:document.querySelector('[name=md]:checked').value,dom:$('dom').checked,lab:$('lab').checked,ant,wcol,ts:Date.now()};IDS.forEach(i=>c[i]=$(i).value);return c}
 function setCfg(c){document.querySelector(`[name=md][value=${c.md}]`).checked=true;$('rm').hidden=c.md==='f';$('rf').hidden=c.md!=='f';
-  IDS.forEach(i=>{if(c[i]!=null)$(i).value=c[i]});$('dom').checked=!!c.dom;$('lab').checked=!!c.lab;
+  IDS.forEach(i=>{if(c[i]!=null)$(i).value=c[i]});$('dom').checked=!!c.dom;$('lab').checked=!!c.lab;ant=!!c.ant;marcarAnt();
   if(c.wcol)wcol=c.wcol}
 $('nt').value=localStorage.getItem('dpn')||'';
 $('nt').oninput=()=>{localStorage.setItem('dpn',$('nt').value);render()};
