@@ -1,6 +1,6 @@
 {
   "name": "Descanso Personal",
-  "short_name": "Descanso",
+  "short_name": "Descanso Personal",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
