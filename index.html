@@ -284,7 +284,7 @@ function legend(){
 }
 
 let raya=localStorage.getItem('dpr')!=='0',dis=localStorage.getItem('dpn2')||'v';
-const nombres=t=>`<span class="x nms ${dis}">${String(t||'').split(/[\n,\/]+/).map(x=>x.trim()).filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</span>`;
+const nombres=t=>`<span class="x nms ${dis}">${String(t||'').trim().split(/[\n,\/]/.test(String(t||'').trim())?/[\n,\/]+/:/\s+/).map(x=>x.trim()).filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</span>`;
 function marcar(){$('ry').textContent=raya?'Quitar raya de color':'Poner raya de color';document.querySelectorAll('#dis button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.n===dis))}
 $('ry').onclick=()=>{raya=!raya;localStorage.setItem('dpr',raya?'1':'0');marcar();render()};
 $('dis').onclick=e=>{const x=e.target.closest('[data-n]');if(!x)return;dis=x.dataset.n;localStorage.setItem('dpn2',dis);marcar();render()};
