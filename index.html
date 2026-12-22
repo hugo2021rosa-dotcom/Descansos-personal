@@ -81,7 +81,7 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 #out .q .mit.solo{min-height:84px}#sl[aria-pressed=true],#sm[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:2px}
 #out .q td{border-width:3px!important;border-style:solid!important}#out .mi td{border-color:#999}
 #out .q .mit.sm{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;min-height:84px}#out .q .mit.sm .num{position:absolute;top:3px;right:5px}#out .q .mit.sm .x{width:100%;text-align:center}
-#out .q.pd.ej th{background:var(--t)}#out .q.pd.mi th{background:var(--c)}
+#out .q.ej th,#out .q.mi th{background:var(--c)!important;color:#111!important}
 #out .q.ry th{border:0!important;border-bottom:6px solid var(--c)!important}
 #out .q.nr th{border:2px solid #000!important}
 #out .q .mit .x.nms{display:grid;gap:1px 6px;justify-items:center;align-items:center;grid-template-columns:1fr}
@@ -267,7 +267,7 @@ $('pals').innerHTML=PAL.map((p,i)=>`<button type="button" data-p="${i}" style="b
 $('pals').onclick=e=>{
   const x=e.target.closest('[data-p]');if(!x)return;
   const p=PAL[x.dataset.p];wcol=[0,1,2,3,4,5,6].map(i=>p[1+i%4]);$('ct').value=p[6];
-  localStorage.setItem('dpc',JSON.stringify(wcol));
+  localStorage.setItem('dpc',JSON.stringify(wcol));localStorage.setItem('dpp','1');
   document.querySelectorAll('#pals button').forEach(q=>q.setAttribute('aria-pressed',q===x));
   render();
 };
@@ -335,14 +335,14 @@ function render(){
       }
       body+='</table>';
     }
-    return `<div class="q ${$('sk').value} ${raya?'ry':'nr'} ${tc!=='#000000'?'pd':''}" style="--t:${tc};font-family:'${$('fn').value}',sans-serif"><h2>${ti} — ${b.t}</h2>${body}${legend()}</div>`;
+    return `<div class="q ${$('sk').value} ${raya?'ry':'nr'} ${localStorage.getItem('dpp')?'pd':''}" style="--t:${tc};font-family:'${$('fn').value}',sans-serif"><h2>${ti} — ${b.t}</h2>${body}${legend()}</div>`;
   }).join('');
 }
 const IDS=['m1','m2','f1','f2','nt','ti','es','sk','fn','ct'];
-function getCfg(){const c={md:document.querySelector('[name=md]:checked').value,dom:$('dom').checked,lab:$('lab').checked,raya,ant,wcol,ts:Date.now()};IDS.forEach(i=>c[i]=$(i).value);return c}
+function getCfg(){const c={md:document.querySelector('[name=md]:checked').value,dom:$('dom').checked,lab:$('lab').checked,raya,pd:!!localStorage.getItem('dpp'),ant,wcol,ts:Date.now()};IDS.forEach(i=>c[i]=$(i).value);return c}
 function setCfg(c){document.querySelector(`[name=md][value=${c.md}]`).checked=true;$('rm').hidden=c.md==='f';$('rf').hidden=c.md!=='f';
   IDS.forEach(i=>{if(c[i]!=null)$(i).value=c[i]});$('dom').checked=!!c.dom;$('lab').checked=!!c.lab;ant=!!c.ant;marcarAnt();raya=c.raya!==false;marcar();
-  if(c.wcol)wcol=c.wcol}
+  if(c.pd)localStorage.setItem('dpp','1');if(c.wcol)wcol=c.wcol}
 $('nt').value=localStorage.getItem('dpn')||'';
 $('nt').oninput=()=>{localStorage.setItem('dpn',$('nt').value);render()};
 $('ex').onclick=()=>{localStorage.setItem('dpn',$('nt').value);const c=getCfg();lastTs=c.ts;if(ref)setDoc(ref,{export:c},{merge:true}).catch(()=>{});render()};
