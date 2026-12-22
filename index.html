@@ -84,9 +84,10 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 #out .q.pd.ej th{background:var(--t)}#out .q.pd.mi th{background:var(--c)}
 #out .q.ry th{border:0!important;border-bottom:6px solid var(--c)!important}
 #out .q.nr th{border:2px solid #000!important}
-.nms{display:grid;gap:1px 6px;justify-items:center;align-items:center}.nms.v{grid-template-columns:1fr}
-.nms.h{display:flex;flex-wrap:wrap;justify-content:center}
-.nms.a,.nms.b{grid-template-columns:1fr 1fr}.nms.a>:nth-child(3n),.nms.b>:nth-child(3n+1){grid-column:1/-1}
+#out .q .mit .x.nms{display:grid;gap:1px 6px;justify-items:center;align-items:center;grid-template-columns:1fr}
+#out .q .mit .x.nms.h{display:flex;flex-wrap:wrap;justify-content:center}
+#out .q .mit .x.nms.a,#out .q .mit .x.nms.b{grid-template-columns:auto auto;justify-content:center}
+.nms.a>:nth-child(3n),.nms.b>:nth-child(3n+1){grid-column:1/-1}
 .der{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .der button[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:1px}
 </style>
@@ -160,6 +161,7 @@ try{
     if(s.exists()){const v=s.data();data=v.dias||{};localStorage.setItem('dp',JSON.stringify(data));draw();
       if(v.libres){lib={...lib,...v.libres};localStorage.setItem('dpl',JSON.stringify(lib))}
       if(v.solo){solo={...solo,...v.solo};localStorage.setItem('dpm',JSON.stringify(solo))}
+      if(v.formas){disc={...disc,...v.formas};localStorage.setItem('dpf',JSON.stringify(disc))}
       if(v.celdas){cel={...cel,...v.celdas};localStorage.setItem('dpx',JSON.stringify(cel))}
       if(v.export){if(v.export.ts!==lastTs){lastTs=v.export.ts;setCfg(v.export)}}render()}
     else setDoc(ref,{dias:data}).catch(()=>{});
@@ -202,7 +204,7 @@ $('m1').value=$('m2').value=ym(new Date());
 let cel=JSON.parse(localStorage.getItem('dpx')||'{}'),pincel='#ff6b6b';
 const PIN=['#e53935','#ff8a80','#fb8c00','#ffcc80','#fdd835','#fff59d','#43a047','#a5d6a7','#00897b','#80cbc4','#1e88e5','#90caf9','#3949ab','#8e24aa','#ce93d8','#d81b60','#f8bbd0','#8d6e63','#bdbdbd','#212121'];
 $('pin').innerHTML=PIN.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('');
-function elegir(c){pincel=c;$('sl').setAttribute('aria-pressed',c==='sin');$('sm').setAttribute('aria-pressed',c==='man');document.querySelectorAll('#pin button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.c===c));$('bo').setAttribute('aria-pressed',c==='')}
+function elegir(c){pincel=c;$('sl').setAttribute('aria-pressed',c==='sin');$('sm').setAttribute('aria-pressed',c==='man');document.querySelectorAll('#pin button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.c===c));$('bo').setAttribute('aria-pressed',c==='');document.querySelectorAll('#dis button').forEach(q=>q.setAttribute('aria-pressed','n:'+q.dataset.n===c))}
 $('pin').onclick=e=>{const x=e.target.closest('[data-c]');if(x)elegir(x.dataset.c)};
 $('pc').oninput=$('pc').onclick=()=>elegir($('pc').value);
 $('bo').onclick=()=>elegir('');
@@ -217,6 +219,11 @@ $('out').onclick=e=>{
   if(pincel==='sin'){
     lib[k]=!lib[k];localStorage.setItem('dpl',JSON.stringify(lib));
     if(ref)setDoc(ref,{libres:{[k]:lib[k]}},{merge:true}).catch(()=>{});
+    return render();
+  }
+  if(pincel.startsWith('n:')){
+    disc[k]=pincel.slice(2);localStorage.setItem('dpf',JSON.stringify(disc));
+    if(ref)setDoc(ref,{formas:{[k]:disc[k]}},{merge:true}).catch(()=>{});
     return render();
   }
   if(pincel==='man'){
@@ -283,16 +290,16 @@ function legend(){
   return `<div class="leg">${esc($('nt').value)}</div>`;
 }
 
-let raya=localStorage.getItem('dpr')!=='0',dis=localStorage.getItem('dpn2')||'v';
-const nombres=t=>`<span class="x nms ${dis}">${String(t||'').trim().split(/[\n,\/]/.test(String(t||'').trim())?/[\n,\/]+/:/\s+/).map(x=>x.trim()).filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</span>`;
-function marcar(){$('ry').textContent=raya?'Quitar raya de color':'Poner raya de color';document.querySelectorAll('#dis button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.n===dis))}
+let raya=localStorage.getItem('dpr')!=='0',disc=JSON.parse(localStorage.getItem('dpf')||'{}');
+const nombres=(t,f)=>!f?`<span class="x">${esc(t)}</span>`:`<span class="x nms ${f}">${String(t||'').trim().split(/[\n,\/]/.test(String(t||'').trim())?/[\n,\/]+/:/\s+/).map(x=>x.trim()).filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</span>`;
+function marcar(){$('ry').textContent=raya?'Quitar raya de color':'Poner raya de color'}
 $('ry').onclick=()=>{raya=!raya;localStorage.setItem('dpr',raya?'1':'0');marcar();render()};
-$('dis').onclick=e=>{const x=e.target.closest('[data-n]');if(!x)return;dis=x.dataset.n;localStorage.setItem('dpn2',dis);marcar();render()};
+$('dis').onclick=e=>{const x=e.target.closest('[data-n]');if(!x)return;elegir('n:'+x.dataset.n)};
 marcar();
 function dia(v,n,k){
-  if(solo[k])return `<div class="mit solo sm"><span class="num">${n}</span>${nombres(v.m)}</div>`;
-  if(lib[k])return `<div class="mit solo"><span class="num">${n}</span>${[v.m,v.t].filter(Boolean).map(nombres).join('')}</div>`;
-  const L=$('lab').checked,mit=(l,t,extra='')=>`<div class="mit">${extra}${L?`<b class="let">${l}</b>`:''}${nombres(t)}</div>`;
+  if(solo[k])return `<div class="mit solo sm"><span class="num">${n}</span>${nombres(v.m,disc[k])}</div>`;
+  if(lib[k])return `<div class="mit solo"><span class="num">${n}</span>${[v.m,v.t].filter(Boolean).map(t=>nombres(t,disc[k])).join('')}</div>`;
+  const L=$('lab').checked,mit=(l,t,extra='')=>`<div class="mit">${extra}${L?`<b class="let">${l}</b>`:''}${nombres(t,disc[k])}</div>`;
   return mit('M',v.m,`<span class="num">${n}</span>`)+mit('T',v.t);
 }
 let ant=localStorage.getItem('dpa')==='1';
@@ -332,9 +339,9 @@ function render(){
   }).join('');
 }
 const IDS=['m1','m2','f1','f2','nt','ti','es','sk','fn','ct'];
-function getCfg(){const c={md:document.querySelector('[name=md]:checked').value,dom:$('dom').checked,lab:$('lab').checked,raya,dis,ant,wcol,ts:Date.now()};IDS.forEach(i=>c[i]=$(i).value);return c}
+function getCfg(){const c={md:document.querySelector('[name=md]:checked').value,dom:$('dom').checked,lab:$('lab').checked,raya,ant,wcol,ts:Date.now()};IDS.forEach(i=>c[i]=$(i).value);return c}
 function setCfg(c){document.querySelector(`[name=md][value=${c.md}]`).checked=true;$('rm').hidden=c.md==='f';$('rf').hidden=c.md!=='f';
-  IDS.forEach(i=>{if(c[i]!=null)$(i).value=c[i]});$('dom').checked=!!c.dom;$('lab').checked=!!c.lab;ant=!!c.ant;marcarAnt();raya=c.raya!==false;dis=c.dis||'v';marcar();
+  IDS.forEach(i=>{if(c[i]!=null)$(i).value=c[i]});$('dom').checked=!!c.dom;$('lab').checked=!!c.lab;ant=!!c.ant;marcarAnt();raya=c.raya!==false;marcar();
   if(c.wcol)wcol=c.wcol}
 $('nt').value=localStorage.getItem('dpn')||'';
 $('nt').oninput=()=>{localStorage.setItem('dpn',$('nt').value);render()};
