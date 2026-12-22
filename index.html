@@ -81,6 +81,14 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 #out .q .mit.solo{min-height:84px}#sl[aria-pressed=true],#sm[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:2px}
 #out .q td{border-width:3px!important;border-style:solid!important}#out .mi td{border-color:#999}
 #out .q .mit.sm{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;min-height:84px}#out .q .mit.sm .num{position:absolute;top:3px;right:5px}#out .q .mit.sm .x{width:100%;text-align:center}
+#out .q.pd.ej th{background:var(--t)}#out .q.pd.mi th{background:var(--c)}
+#out .q.ry th{border:0!important;border-bottom:6px solid var(--c)!important}
+#out .q.nr th{border:2px solid #000!important}
+.nms{display:grid;gap:1px 6px;justify-items:center;align-items:center}.nms.v{grid-template-columns:1fr}
+.nms.h{display:flex;flex-wrap:wrap;justify-content:center}
+.nms.a,.nms.b{grid-template-columns:1fr 1fr}.nms.a>:nth-child(3n),.nms.b>:nth-child(3n+1){grid-column:1/-1}
+.der{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.der button[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:1px}
 </style>
 </head>
 <body>
@@ -117,7 +125,8 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
   <div class="row pin" id="pin"></div>
   <div class="row"><span style="font-size:13px">Otro color</span><input type="color" id="pc" value="#ff6b6b"><button type="button" class="sec" id="bo">Borrar celda</button><button type="button" class="sec" id="sl" aria-pressed="false">Día sin M, T ni raya</button><button type="button" class="sec" id="sm" aria-pressed="false">Solo mañana centrado</button></div>
   <div class="row"><button type="button" class="sec" id="ant" aria-pressed="false">Rellenar días de mes anterior y posterior</button></div>
-  <div class="row"><button id="ex">Exportar a cuadrante</button><button class="sec" id="dl">⬇ Descargar imagen</button></div>
+  <div class="row"><button id="ex">Exportar a cuadrante</button><button class="sec" id="dl">⬇ Descargar imagen</button><button type="button" class="sec" id="ry">Quitar raya de color</button>
+    <div class="der" id="dis"><button type="button" class="sec" data-n="v">Uno sobre otro</button><button type="button" class="sec" data-n="h">Al lado</button><button type="button" class="sec" data-n="a">2 arriba, 1 abajo</button><button type="button" class="sec" data-n="b">1 arriba, 2 abajo</button></div></div>
   <div id="out"></div>
 </div>
 
@@ -274,10 +283,16 @@ function legend(){
   return `<div class="leg">${esc($('nt').value)}</div>`;
 }
 
+let raya=localStorage.getItem('dpr')!=='0',dis=localStorage.getItem('dpn2')||'v';
+const nombres=t=>`<span class="x nms ${dis}">${String(t||'').split(/[\n,\/]+/).map(x=>x.trim()).filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</span>`;
+function marcar(){$('ry').textContent=raya?'Quitar raya de color':'Poner raya de color';document.querySelectorAll('#dis button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.n===dis))}
+$('ry').onclick=()=>{raya=!raya;localStorage.setItem('dpr',raya?'1':'0');marcar();render()};
+$('dis').onclick=e=>{const x=e.target.closest('[data-n]');if(!x)return;dis=x.dataset.n;localStorage.setItem('dpn2',dis);marcar();render()};
+marcar();
 function dia(v,n,k){
-  if(solo[k])return `<div class="mit solo sm"><span class="num">${n}</span><span class="x">${esc(v.m)}</span></div>`;
-  if(lib[k])return `<div class="mit solo"><span class="num">${n}</span>${[v.m,v.t].filter(Boolean).map(t=>`<span class="x">${esc(t)}</span>`).join('')}</div>`;
-  const L=$('lab').checked,mit=(l,t,extra='')=>`<div class="mit">${extra}${L?`<b class="let">${l}</b>`:''}<span class="x">${esc(t)}</span></div>`;
+  if(solo[k])return `<div class="mit solo sm"><span class="num">${n}</span>${nombres(v.m)}</div>`;
+  if(lib[k])return `<div class="mit solo"><span class="num">${n}</span>${[v.m,v.t].filter(Boolean).map(nombres).join('')}</div>`;
+  const L=$('lab').checked,mit=(l,t,extra='')=>`<div class="mit">${extra}${L?`<b class="let">${l}</b>`:''}${nombres(t)}</div>`;
   return mit('M',v.m,`<span class="num">${n}</span>`)+mit('T',v.t);
 }
 let ant=localStorage.getItem('dpa')==='1';
@@ -313,13 +328,13 @@ function render(){
       }
       body+='</table>';
     }
-    return `<div class="q ${$('sk').value}" style="--t:${tc};font-family:'${$('fn').value}',sans-serif"><h2>${ti} — ${b.t}</h2>${body}${legend()}</div>`;
+    return `<div class="q ${$('sk').value} ${raya?'ry':'nr'} ${tc!=='#000000'?'pd':''}" style="--t:${tc};font-family:'${$('fn').value}',sans-serif"><h2>${ti} — ${b.t}</h2>${body}${legend()}</div>`;
   }).join('');
 }
 const IDS=['m1','m2','f1','f2','nt','ti','es','sk','fn','ct'];
-function getCfg(){const c={md:document.querySelector('[name=md]:checked').value,dom:$('dom').checked,lab:$('lab').checked,ant,wcol,ts:Date.now()};IDS.forEach(i=>c[i]=$(i).value);return c}
+function getCfg(){const c={md:document.querySelector('[name=md]:checked').value,dom:$('dom').checked,lab:$('lab').checked,raya,dis,ant,wcol,ts:Date.now()};IDS.forEach(i=>c[i]=$(i).value);return c}
 function setCfg(c){document.querySelector(`[name=md][value=${c.md}]`).checked=true;$('rm').hidden=c.md==='f';$('rf').hidden=c.md!=='f';
-  IDS.forEach(i=>{if(c[i]!=null)$(i).value=c[i]});$('dom').checked=!!c.dom;$('lab').checked=!!c.lab;ant=!!c.ant;marcarAnt();
+  IDS.forEach(i=>{if(c[i]!=null)$(i).value=c[i]});$('dom').checked=!!c.dom;$('lab').checked=!!c.lab;ant=!!c.ant;marcarAnt();raya=c.raya!==false;dis=c.dis||'v';marcar();
   if(c.wcol)wcol=c.wcol}
 $('nt').value=localStorage.getItem('dpn')||'';
 $('nt').oninput=()=>{localStorage.setItem('dpn',$('nt').value);render()};
@@ -328,7 +343,13 @@ $('ex').onclick=()=>{localStorage.setItem('dpn',$('nt').value);const c=getCfg();
 $('dl').onclick=async()=>{
   if(!$('out').innerHTML.trim())$('ex').click();
   await document.fonts.ready;
-  const c=await html2canvas($('out'),{scale:2,backgroundColor:'#fff'});
+  const c=await html2canvas($('out'),{scale:2,backgroundColor:'#fff',onclone:d=>d.querySelectorAll('#out .q:not(.mo) table').forEach(tb=>{
+    tb.style.borderCollapse='separate';tb.style.borderSpacing='0';
+    [...tb.rows].forEach((f,i)=>[...f.cells].forEach((c,j)=>{
+      if(i)c.style.setProperty('border-top-width','0','important');
+      if(j)c.style.setProperty('border-left-width','0','important');
+    }));
+  })});
   const a=document.createElement('a');a.download='cuadrante.png';a.href=c.toDataURL('image/png');a.click();
 };
 draw();render();
