@@ -91,6 +91,7 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 .der{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .der button[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:1px}
 #pl button[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:1px}#out .q .mit .x,#cal i{white-space:pre-line}
+#dq button[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:1px}#dg{max-height:90vh;overflow:auto}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Damion&display=swap">
 </head>
@@ -142,6 +143,7 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 
 <dialog id="dg"><form method="dialog" id="fm">
   <b id="dt"></b>
+  <div id="dq"></div>
   <p>Mañana<textarea id="tm" rows="2"></textarea></p>
   <p>Tarde<textarea id="tt" rows="2"></textarea></p>
   <div class="row"><button value="ok">Guardar</button><button type="button" class="sec" id="cx">Cancelar</button></div>
@@ -164,7 +166,7 @@ const P=(n,dias,h)=>({n,h:Object.fromEntries(dias.map(d=>[d,h]))});
 let per=JSON.parse(localStorage.getItem('dpq')||'null')||[
   P('JOSE',[4],'mt'),P('CARLOS',[3],'mt'),P('JUANFRA',[2],'mt'),P('ROCIO',[3],'t'),P('ANAHI',[5],'t'),
   {n:'NURIA',h:{0:'t',1:'t',2:'t',5:'mt'}}];
-let sel=-1;
+let sel=-1,turno='mt';
 const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
 function ef(k){
   const v=data[k]||{};if(v.fijo||k<'2027-02-01')return v;
@@ -175,10 +177,20 @@ function ef(k){
   }
   return o;
 }
+let fijos=false;
+function poner(k){
+  const n=per[sel].n,v=ef(k),o={m:v.m||'',t:v.t||''},tiene=f=>norm(o[f]).split(/[\s,\/]+/).includes(norm(n)),quitar=[...turno].every(tiene);
+  for(const f of turno){
+    if(quitar)o[f]=o[f].split(/[\s,\/]+/).filter(x=>x&&norm(x)!==norm(n)).join('\n');
+    else if(!tiene(f))o[f]=[o[f],n].filter(Boolean).join('\n');
+  }
+  save(k,o.m,o.t);draw();render();
+}
 function pintarPer(){
+  fijos=!!$('pd').querySelector('details[open]');
   $('pl').innerHTML=per.map((p,i)=>`<button type="button" class="sec" data-i="${i}" aria-pressed="${i===sel}">${esc(p.n)}</button>`).join('');
   const p=per[sel];
-  $('pd').innerHTML=p?`<p style="font-size:13px">Turnos fijos de <b>${esc(p.n)}</b> (desde febrero de 2027)</p>`+DS.map((d,i)=>`<div class="row"><span style="width:100px;font-size:13px">${d}</span>${[['m','Mañana'],['t','Tarde']].map(([f,l])=>`<label class="i"><input type="checkbox" data-d="${i}" data-f="${f}" ${(p.h[i]||'').includes(f)?'checked':''}> ${l}</label>`).join('')}</div>`).join('')+'<button type="button" class="sec" id="px">Eliminar persona</button>':'';
+  $('pd').innerHTML=p?`<p style="font-size:13px">Toca días en el calendario de arriba para poner o quitar a <b>${esc(p.n)}</b>. Pulsa otra vez su nombre para terminar.</p><div class="row">${[['m','Mañana'],['t','Tarde'],['mt','Ambas']].map(([v,l])=>`<label class="i"><input type="radio" name="tu" value="${v}" ${turno===v?'checked':''}> ${l}</label>`).join('')}</div><details ${fijos?'open':''}><summary style="font-size:13px">Turnos fijos cada semana (desde febrero de 2027)</summary>`+DS.map((d,i)=>`<div class="row"><span style="width:100px;font-size:13px">${d}</span>${[['m','Mañana'],['t','Tarde']].map(([f,l])=>`<label class="i"><input type="checkbox" data-d="${i}" data-f="${f}" ${(p.h[i]||'').includes(f)?'checked':''}> ${l}</label>`).join('')}</div>`).join('')+'</details><button type="button" class="sec" id="px">Eliminar persona</button>':'';
 }
 function guardarPer(){
   localStorage.setItem('dpq',JSON.stringify(per));
@@ -221,11 +233,30 @@ function draw(){
 }
 $('cal').onclick=e=>{
   const c=e.target.closest('[data-k]');if(!c)return;
+  if(per[sel])return poner(c.dataset.k);
   cur=c.dataset.k;const v=ef(cur);
   $('dt').textContent=`${c.dataset.d} de ${MS[view.getMonth()]} ${view.getFullYear()}`;
-  $('tm').value=v.m||'';$('tt').value=v.t||'';$('dg').showModal();
+  $('tm').value=v.m||'';$('tt').value=v.t||'';
+  $('dq').innerHTML=per.map((p,i)=>`<div class="row"><b style="width:80px;font-size:13px">${esc(p.n)}</b>${[['m','Mañana'],['t','Tarde'],['mt','Ambas']].map(([f,l])=>`<button type="button" class="sec" data-i="${i}" data-f="${f}">${l}</button>`).join('')}</div>`).join('');
+  marcarDia();$('dg').showModal();
 };
 $('fm').onsubmit=()=>save(cur,$('tm').value.trim(),$('tt').value.trim());
+const partes=id=>$(id).value.split(/[\s,\/]+/).filter(Boolean);
+const esta=(id,n)=>partes(id).some(x=>norm(x)===norm(n));
+function marcarDia(){
+  $('dq').querySelectorAll('button').forEach(q=>{const n=per[q.dataset.i].n,m=esta('tm',n),t=esta('tt',n),f=q.dataset.f;q.setAttribute('aria-pressed',f==='mt'?m&&t:f==='m'?m&&!t:t&&!m)});
+}
+$('dq').onclick=e=>{
+  const q=e.target.closest('button');if(!q)return;
+  const n=per[q.dataset.i].n,quitar=q.getAttribute('aria-pressed')==='true';
+  for(const [f,id] of [['m','tm'],['t','tt']]){
+    const quiero=!quitar&&q.dataset.f.includes(f);
+    if(quiero&&!esta(id,n))$(id).value=[$(id).value.trim(),n].filter(Boolean).join('\n');
+    if(!quiero&&esta(id,n))$(id).value=partes(id).filter(x=>norm(x)!==norm(n)).join('\n');
+  }
+  marcarDia();
+};
+$('tm').oninput=$('tt').oninput=marcarDia;
 $('cx').onclick=()=>$('dg').close();
 $('dg').addEventListener('close',()=>{draw();render()});
 $('pv').onclick=()=>{view.setMonth(view.getMonth()-1);draw()};
@@ -379,7 +410,16 @@ function render(){
 }
 $('pa').onclick=()=>{const n=$('pn').value.trim().toUpperCase();if(!n)return;per.push({n,h:{}});sel=per.length-1;$('pn').value='';guardarPer()};
 $('pl').onclick=e=>{const x=e.target.closest('[data-i]');if(!x)return;sel=sel===+x.dataset.i?-1:+x.dataset.i;pintarPer()};
-$('pd').onchange=e=>{const c=e.target,p=per[sel],d=c.dataset.d,f=c.dataset.f;const h=(p.h[d]||'').replace(f,'')+(c.checked?f:'');p.h[d]=h;guardarPer()};
+$('pd').onchange=e=>{if(e.target.name==='tu'){turno=e.target.value;return}const c=e.target,p=per[sel],d=c.dataset.d,f=c.dataset.f;const h=(p.h[d]||'').replace(f,'')+(c.checked?f:'');p.h[d]=h;
+  for(const k in data){
+    const v=data[k];if(!v.fijo||k<'2027-02-01'||wk(new Date(k+'T00:00'))!==+d)continue;
+    const l=(v[f]||'').split(/[\s,\/]+/).filter(Boolean),esta=l.some(x=>norm(x)===norm(p.n));
+    if(c.checked===esta)continue;
+    const o={m:v.m||'',t:v.t||''};
+    o[f]=(c.checked?[o[f],p.n].filter(Boolean):l.filter(x=>norm(x)!==norm(p.n))).join('\n');
+    save(k,o.m,o.t);
+  }
+  guardarPer()};
 $('pd').onclick=e=>{if(e.target.id!=='px')return;if(e.target.dataset.ok){per.splice(sel,1);sel=-1;guardarPer()}else{e.target.dataset.ok=1;e.target.textContent='Pulsa otra vez para eliminar'}};
 pintarPer();
 const IDS=['m1','m2','f1','f2','nt','ti','es','sk','fn','ct'];
