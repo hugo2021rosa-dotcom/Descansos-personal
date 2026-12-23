@@ -201,7 +201,11 @@ try{
   const app=initializeApp(firebaseConfig),db=getFirestore(app);
   ref=doc(db,'cuadrante','principal');$('st').textContent='☁️ Sincronizado con Firebase';
   onSnapshot(ref,s=>{
-    if(s.exists()){const v=s.data();data=v.dias||{};localStorage.setItem('dp',JSON.stringify(data));
+    if(s.exists()){const v=s.data();data=v.dias||{};
+      if(!v.limpieza1&&!s.metadata.fromCache){const{copia,vacios}=limpiar(data);Object.assign(data,vacios);
+        localStorage.setItem('dpcopia1',JSON.stringify(copia));
+        setDoc(ref,{dias:vacios,copia1:copia,limpieza1:true},{merge:true}).catch(()=>{});}
+      localStorage.setItem('dp',JSON.stringify(data));
       if(v.personal2){per=v.personal2;localStorage.setItem('dpq2',JSON.stringify(per));pintarPer()}draw();
       if(v.libres){lib={...lib,...v.libres};localStorage.setItem('dpl',JSON.stringify(lib))}
       if(v.solo){solo={...solo,...v.solo};localStorage.setItem('dpm',JSON.stringify(solo))}
@@ -212,6 +216,12 @@ try{
   },()=>$('st').textContent='Sin permisos en Firestore (guardando en este dispositivo)');
 }catch(e){$('st').textContent='Modo local'}
 
+// Limpieza única: vacía los nombres desde el 1/2/2027 y guarda una copia
+function limpiar(dias){
+  const copia={},vacios={};
+  for(const k in dias){const v=dias[k];if(k<'2027-02-01'||!(v.m||v.t))continue;copia[k]=v;vacios[k]={m:'',t:'',fijo:true}}
+  return{copia,vacios};
+}
 function save(k,m,t){
   data[k]={m,t,fijo:true};localStorage.setItem('dp',JSON.stringify(data));
   if(ref)setDoc(ref,{dias:{[k]:{m,t,fijo:true}}},{merge:true}).catch(()=>{});
