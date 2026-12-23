@@ -90,6 +90,7 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 .nms.a>:nth-child(3n),.nms.b>:nth-child(3n+1){grid-column:1/-1}
 .der{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .der button[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:1px}
+#pl button[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:1px}#out .q .mit .x,#cal i{white-space:pre-line}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Damion&display=swap">
 </head>
@@ -100,6 +101,13 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 <div class="card">
   <div class="nav"><button class="sec" id="pv">◀</button><b id="mt"></b><button class="sec" id="nx">▶</button></div>
   <div class="cal" id="cal"></div>
+</div>
+
+<div class="card">
+  <b>Personal</b>
+  <div class="row"><input id="pn" placeholder="Nombre nuevo"><button type="button" id="pa">Añadir</button></div>
+  <div class="row" id="pl"></div>
+  <div id="pd"></div>
 </div>
 
 <div class="card">
@@ -152,6 +160,31 @@ const key=(y,m,d)=>`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'
 const wk=dt=>(dt.getDay()+6)%7;
 
 let data={};try{data=JSON.parse(localStorage.getItem('dp')||'{}')}catch(e){}
+const P=(n,dias,h)=>({n,h:Object.fromEntries(dias.map(d=>[d,h]))});
+let per=JSON.parse(localStorage.getItem('dpq')||'null')||[
+  P('JOSE',[4],'mt'),P('CARLOS',[3],'mt'),P('JUANFRA',[2],'mt'),P('ROCIO',[3],'t'),P('ANAHI',[5],'t'),
+  {n:'NURIA',h:{0:'t',1:'t',2:'t',5:'mt'}}];
+let sel=-1;
+const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+function ef(k){
+  const v=data[k]||{};if(v.fijo||k<'2027-02-01')return v;
+  const d=wk(new Date(k+'T00:00')),o={};
+  for(const f of ['m','t']){
+    const ya=norm(v[f]||'').split(/[\s,\/]+/);
+    o[f]=[v[f],...per.filter(p=>(p.h[d]||'').includes(f)&&!ya.includes(norm(p.n))).map(p=>p.n)].filter(Boolean).join('\n');
+  }
+  return o;
+}
+function pintarPer(){
+  $('pl').innerHTML=per.map((p,i)=>`<button type="button" class="sec" data-i="${i}" aria-pressed="${i===sel}">${esc(p.n)}</button>`).join('');
+  const p=per[sel];
+  $('pd').innerHTML=p?`<p style="font-size:13px">Turnos fijos de <b>${esc(p.n)}</b> (desde febrero de 2027)</p>`+DS.map((d,i)=>`<div class="row"><span style="width:100px;font-size:13px">${d}</span>${[['m','Mañana'],['t','Tarde']].map(([f,l])=>`<label class="i"><input type="checkbox" data-d="${i}" data-f="${f}" ${(p.h[i]||'').includes(f)?'checked':''}> ${l}</label>`).join('')}</div>`).join('')+'<button type="button" class="sec" id="px">Eliminar persona</button>':'';
+}
+function guardarPer(){
+  localStorage.setItem('dpq',JSON.stringify(per));
+  if(ref)setDoc(ref,{personal:per},{merge:true}).catch(()=>{});
+  pintarPer();draw();render();
+}
 let lastTs=0,ref=null,view=new Date();view.setDate(1);let cur=null;
 let wcol=JSON.parse(localStorage.getItem('dpc')||'null')||['#f4b183','#a9d18e','#ffd966','#9dc3e6','#f4b183','#a9d18e','#ffd966'];
 
@@ -159,7 +192,8 @@ try{
   const app=initializeApp(firebaseConfig),db=getFirestore(app);
   ref=doc(db,'cuadrante','principal');$('st').textContent='☁️ Sincronizado con Firebase';
   onSnapshot(ref,s=>{
-    if(s.exists()){const v=s.data();data=v.dias||{};localStorage.setItem('dp',JSON.stringify(data));draw();
+    if(s.exists()){const v=s.data();data=v.dias||{};localStorage.setItem('dp',JSON.stringify(data));
+      if(v.personal){per=v.personal;localStorage.setItem('dpq',JSON.stringify(per));pintarPer()}draw();
       if(v.libres){lib={...lib,...v.libres};localStorage.setItem('dpl',JSON.stringify(lib))}
       if(v.solo){solo={...solo,...v.solo};localStorage.setItem('dpm',JSON.stringify(solo))}
       if(v.formas){disc={...disc,...v.formas};localStorage.setItem('dpf',JSON.stringify(disc))}
@@ -170,8 +204,8 @@ try{
 }catch(e){$('st').textContent='Modo local'}
 
 function save(k,m,t){
-  data[k]={m,t};localStorage.setItem('dp',JSON.stringify(data));
-  if(ref)setDoc(ref,{dias:{[k]:{m,t}}},{merge:true}).catch(()=>{});
+  data[k]={m,t,fijo:true};localStorage.setItem('dp',JSON.stringify(data));
+  if(ref)setDoc(ref,{dias:{[k]:{m,t,fijo:true}}},{merge:true}).catch(()=>{});
 }
 
 function draw(){
@@ -180,14 +214,14 @@ function draw(){
   const off=wk(view),n=new Date(y,m+1,0).getDate();
   for(let i=0;i<off;i++)h+='<div class="d e"></div>';
   for(let d=1;d<=n;d++){
-    const k=key(y,m,d),v=data[k]||{},f=v.m||v.t;
+    const k=key(y,m,d),v=ef(k),f=v.m||v.t;
     h+=`<div class="d ${f?'f':''}" data-k="${k}" data-d="${d}"><b>${d}</b>${v.m?`<i>M: ${esc(v.m)}</i>`:''}${v.t?`<i>T: ${esc(v.t)}</i>`:''}</div>`;
   }
   $('cal').innerHTML=h;
 }
 $('cal').onclick=e=>{
   const c=e.target.closest('[data-k]');if(!c)return;
-  cur=c.dataset.k;const v=data[cur]||{};
+  cur=c.dataset.k;const v=ef(cur);
   $('dt').textContent=`${c.dataset.d} de ${MS[view.getMonth()]} ${view.getFullYear()}`;
   $('tm').value=v.m||'';$('tt').value=v.t||'';$('dg').showModal();
 };
@@ -325,7 +359,7 @@ function render(){
         for(let i=0;i<nd;i++){
           const x=new Date(w);x.setDate(w.getDate()+i);
           if(!ant&&(x<b.s||x>b.e)){body+='<td class="o"></td>';continue}
-          const k=key(x.getFullYear(),x.getMonth(),x.getDate()),v=data[k]||{};
+          const k=key(x.getFullYear(),x.getMonth(),x.getDate()),v=ef(k);
           body+=`<td ${celda(k)}>${dia(v,x.getDate(),k)}</td>`;
         }
         body+='</tr>';
@@ -335,7 +369,7 @@ function render(){
       body='<table class="lst">';
       for(let x=new Date(b.s);x<=b.e;x.setDate(x.getDate()+1)){
         const i=wk(x);if(i>=nd)continue;
-        const k=key(x.getFullYear(),x.getMonth(),x.getDate()),v=data[k]||{};
+        const k=key(x.getFullYear(),x.getMonth(),x.getDate()),v=ef(k);
         body+=`<tr><th style="--c:${wcol[i]};width:32%">${DS[i]} ${x.getDate()}</th><td ${celda(k)}>${dia(v,x.getDate(),k)}</td></tr>`;
       }
       body+='</table>';
@@ -343,6 +377,11 @@ function render(){
     return `<div class="q ${$('sk').value} ${raya?'ry':'nr'} ${/^#(?!000000)[0-9a-f]{6}$/i.test(localStorage.getItem('dpp'))?'pd':''}" style="--t:${tc};--hd:${localStorage.getItem('dpp')};font-family:'${$('fn').value}',sans-serif">${firma?`<div style="text-align:right;font:20px/1.1 Damion,cursive;color:#1f5c3f;margin:0;padding:0">julián lópez</div>`:''}<h2>${ti} — ${b.t}</h2>${body}${legend()}</div>`;
   }).join('');
 }
+$('pa').onclick=()=>{const n=$('pn').value.trim().toUpperCase();if(!n)return;per.push({n,h:{}});sel=per.length-1;$('pn').value='';guardarPer()};
+$('pl').onclick=e=>{const x=e.target.closest('[data-i]');if(!x)return;sel=sel===+x.dataset.i?-1:+x.dataset.i;pintarPer()};
+$('pd').onchange=e=>{const c=e.target,p=per[sel],d=c.dataset.d,f=c.dataset.f;const h=(p.h[d]||'').replace(f,'')+(c.checked?f:'');p.h[d]=h;guardarPer()};
+$('pd').onclick=e=>{if(e.target.id!=='px')return;if(e.target.dataset.ok){per.splice(sel,1);sel=-1;guardarPer()}else{e.target.dataset.ok=1;e.target.textContent='Pulsa otra vez para eliminar'}};
+pintarPer();
 const IDS=['m1','m2','f1','f2','nt','ti','es','sk','fn','ct'];
 function getCfg(){const c={md:document.querySelector('[name=md]:checked').value,dom:$('dom').checked,lab:$('lab').checked,raya,pd:localStorage.getItem('dpp')||'',ant,wcol,ts:Date.now()};IDS.forEach(i=>c[i]=$(i).value);return c}
 function setCfg(c){document.querySelector(`[name=md][value=${c.md}]`).checked=true;$('rm').hidden=c.md==='f';$('rf').hidden=c.md!=='f';
