@@ -165,16 +165,7 @@ let data={};try{data=JSON.parse(localStorage.getItem('dp')||'{}')}catch(e){}
 let per=JSON.parse(localStorage.getItem('dpq2')||'null')||['JOSE','CARLOS','JUANFRA','ROCIO','ANAHI','NURIA'].map(n=>({n,h:{}}));
 let sel=-1,turno='mt';
 const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
-function ef(k){
-  const v=data[k]||{};if(v.fijo||k<'2027-02-01')return v;
-  const d=wk(new Date(k+'T00:00')),o={};
-  for(const f of ['m','t']){
-    const ya=norm(v[f]||'').split(/[\s,\/]+/);
-    o[f]=[v[f],...per.filter(p=>(p.h[d]||'').includes(f)&&!ya.includes(norm(p.n))).map(p=>p.n)].filter(Boolean).join('\n');
-  }
-  return o;
-}
-let fijos=false;
+function ef(k){return data[k]||{}}
 function poner(k){
   const n=per[sel].n,v=ef(k),o={m:v.m||'',t:v.t||''},tiene=f=>norm(o[f]).split(/[\s,\/]+/).includes(norm(n)),quitar=[...turno].every(tiene);
   for(const f of turno){
@@ -184,10 +175,9 @@ function poner(k){
   save(k,o.m,o.t);draw();render();
 }
 function pintarPer(){
-  fijos=!!$('pd').querySelector('details[open]');
   $('pl').innerHTML=per.map((p,i)=>`<button type="button" class="sec" data-i="${i}" aria-pressed="${i===sel}">${esc(p.n)}</button>`).join('');
   const p=per[sel];
-  $('pd').innerHTML=p?`<p style="font-size:13px">Toca días en el calendario de arriba para poner o quitar a <b>${esc(p.n)}</b>. Pulsa otra vez su nombre para terminar.</p><div class="row">${[['m','Mañana'],['t','Tarde'],['mt','Ambas']].map(([v,l])=>`<label class="i"><input type="radio" name="tu" value="${v}" ${turno===v?'checked':''}> ${l}</label>`).join('')}</div><details ${fijos?'open':''}><summary style="font-size:13px">Turnos fijos cada semana (desde febrero de 2027)</summary>`+DS.map((d,i)=>`<div class="row"><span style="width:100px;font-size:13px">${d}</span>${[['m','Mañana'],['t','Tarde']].map(([f,l])=>`<label class="i"><input type="checkbox" data-d="${i}" data-f="${f}" ${(p.h[i]||'').includes(f)?'checked':''}> ${l}</label>`).join('')}</div>`).join('')+'</details><button type="button" class="sec" id="px">Eliminar persona</button>':'';
+  $('pd').innerHTML=p?`<p style="font-size:13px">Toca días en el calendario de arriba para poner o quitar a <b>${esc(p.n)}</b>. Pulsa otra vez su nombre para terminar.</p><div class="row">${[['m','Mañana'],['t','Tarde'],['mt','Ambas']].map(([v,l])=>`<label class="i"><input type="radio" name="tu" value="${v}" ${turno===v?'checked':''}> ${l}</label>`).join('')}</div><button type="button" class="sec" id="px">Eliminar persona</button>`:'';
 }
 function guardarPer(){
   localStorage.setItem('dpq2',JSON.stringify(per));
@@ -407,16 +397,7 @@ function render(){
 }
 $('pa').onclick=()=>{const n=$('pn').value.trim().toUpperCase();if(!n)return;per.push({n,h:{}});sel=per.length-1;$('pn').value='';guardarPer()};
 $('pl').onclick=e=>{const x=e.target.closest('[data-i]');if(!x)return;sel=sel===+x.dataset.i?-1:+x.dataset.i;pintarPer()};
-$('pd').onchange=e=>{if(e.target.name==='tu'){turno=e.target.value;return}const c=e.target,p=per[sel],d=c.dataset.d,f=c.dataset.f;const h=(p.h[d]||'').replace(f,'')+(c.checked?f:'');p.h[d]=h;
-  for(const k in data){
-    const v=data[k];if(!v.fijo||k<'2027-02-01'||wk(new Date(k+'T00:00'))!==+d)continue;
-    const l=(v[f]||'').split(/[\s,\/]+/).filter(Boolean),esta=l.some(x=>norm(x)===norm(p.n));
-    if(c.checked===esta)continue;
-    const o={m:v.m||'',t:v.t||''};
-    o[f]=(c.checked?[o[f],p.n].filter(Boolean):l.filter(x=>norm(x)!==norm(p.n))).join('\n');
-    save(k,o.m,o.t);
-  }
-  guardarPer()};
+$('pd').onchange=e=>{if(e.target.name==='tu')turno=e.target.value};
 $('pd').onclick=e=>{if(e.target.id!=='px')return;if(e.target.dataset.ok){per.splice(sel,1);sel=-1;guardarPer()}else{e.target.dataset.ok=1;e.target.textContent='Pulsa otra vez para eliminar'}};
 pintarPer();
 const IDS=['m1','m2','f1','f2','nt','ti','es','sk','fn','ct'];
