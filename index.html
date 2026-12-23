@@ -340,7 +340,7 @@ function render(){
       }
       body+='</table>';
     }
-    return `<div class="q ${$('sk').value} ${raya?'ry':'nr'} ${/^#(?!000000)[0-9a-f]{6}$/i.test(localStorage.getItem('dpp'))?'pd':''}" style="--t:${tc};--hd:${localStorage.getItem('dpp')};font-family:'${$('fn').value}',sans-serif">${firma?`<div style="float:right;font:34px/1.2 Damion,cursive;color:#1f5c3f;margin-left:12px;white-space:nowrap">julián lópez</div>`:''}<h2>${ti} — ${b.t}</h2>${body}${legend()}</div>`;
+    return `<div class="q ${$('sk').value} ${raya?'ry':'nr'} ${/^#(?!000000)[0-9a-f]{6}$/i.test(localStorage.getItem('dpp'))?'pd':''}" style="--t:${tc};--hd:${localStorage.getItem('dpp')};font-family:'${$('fn').value}',sans-serif">${firma?`<div style="text-align:right;font:20px/1.1 Damion,cursive;color:#1f5c3f;margin:0;padding:0">julián lópez</div>`:''}<h2>${ti} — ${b.t}</h2>${body}${legend()}</div>`;
   }).join('');
 }
 const IDS=['m1','m2','f1','f2','nt','ti','es','sk','fn','ct'];
