@@ -91,6 +91,7 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 .der{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .der button[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:1px}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Damion&display=swap">
 </head>
 <body>
 <h1>🛋️ Descanso Personal</h1>
@@ -126,7 +127,7 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
   <div class="row pin" id="pin"></div>
   <div class="row"><span style="font-size:13px">Otro color</span><input type="color" id="pc" value="#ff6b6b"><button type="button" class="sec" id="bo">Borrar celda</button><button type="button" class="sec" id="sl" aria-pressed="false">Día sin M, T ni raya</button><button type="button" class="sec" id="sm" aria-pressed="false">Solo mañana centrado</button></div>
   <div class="row"><button type="button" class="sec" id="ant" aria-pressed="false">Rellenar días de mes anterior y posterior</button></div>
-  <div class="row"><button id="ex">Exportar a cuadrante</button><button class="sec" id="dl">⬇ Descargar imagen</button><button type="button" class="sec" id="ry">Quitar raya de color</button>
+  <div class="row"><button id="ex">Exportar a cuadrante</button><button class="sec" id="dl">⬇ Descargar imagen</button><button type="button" class="sec" id="ry">Quitar raya de color</button><button type="button" class="sec" id="fi"></button>
     <div class="der" id="dis"><button type="button" class="sec" data-n="v">Uno sobre otro</button><button type="button" class="sec" data-n="h">Al lado</button><button type="button" class="sec" data-n="a">2 arriba, 1 abajo</button><button type="button" class="sec" data-n="b">1 arriba, 2 abajo</button></div></div>
   <div id="out"></div>
 </div>
@@ -293,6 +294,10 @@ function legend(){
 let raya=localStorage.getItem('dpr')!=='0',disc=JSON.parse(localStorage.getItem('dpf')||'{}');
 const nombres=(t,f)=>!f?`<span class="x">${esc(t)}</span>`:`<span class="x nms ${f}">${String(t||'').trim().split(/[\n,\/]/.test(String(t||'').trim())?/[\n,\/]+/:/\s+/).map(x=>x.trim()).filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</span>`;
 function marcar(){$('ry').textContent=raya?'Quitar raya de color':'Poner raya de color'}
+let firma=localStorage.getItem('dpfi')!=='0';
+const marcarFirma=()=>$('fi').textContent=firma?'Quitar nombre Julián López':'Añadir nombre Julián López';
+$('fi').onclick=()=>{firma=!firma;localStorage.setItem('dpfi',firma?'1':'0');marcarFirma();render()};
+marcarFirma();
 $('ry').onclick=()=>{raya=!raya;localStorage.setItem('dpr',raya?'1':'0');marcar();render()};
 $('dis').onclick=e=>{const x=e.target.closest('[data-n]');if(!x)return;elegir('n:'+x.dataset.n)};
 marcar();
@@ -335,7 +340,7 @@ function render(){
       }
       body+='</table>';
     }
-    return `<div class="q ${$('sk').value} ${raya?'ry':'nr'} ${/^#(?!000000)[0-9a-f]{6}$/i.test(localStorage.getItem('dpp'))?'pd':''}" style="--t:${tc};--hd:${localStorage.getItem('dpp')};font-family:'${$('fn').value}',sans-serif"><h2>${ti} — ${b.t}</h2>${body}${legend()}</div>`;
+    return `<div class="q ${$('sk').value} ${raya?'ry':'nr'} ${/^#(?!000000)[0-9a-f]{6}$/i.test(localStorage.getItem('dpp'))?'pd':''}" style="--t:${tc};--hd:${localStorage.getItem('dpp')};font-family:'${$('fn').value}',sans-serif">${firma?`<div style="float:right;font:34px/1.2 Damion,cursive;color:#1f5c3f;margin-left:12px;white-space:nowrap">julián lópez</div>`:''}<h2>${ti} — ${b.t}</h2>${body}${legend()}</div>`;
   }).join('');
 }
 const IDS=['m1','m2','f1','f2','nt','ti','es','sk','fn','ct'];
