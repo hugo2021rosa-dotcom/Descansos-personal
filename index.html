@@ -162,10 +162,7 @@ const key=(y,m,d)=>`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'
 const wk=dt=>(dt.getDay()+6)%7;
 
 let data={};try{data=JSON.parse(localStorage.getItem('dp')||'{}')}catch(e){}
-const P=(n,dias,h)=>({n,h:Object.fromEntries(dias.map(d=>[d,h]))});
-let per=JSON.parse(localStorage.getItem('dpq')||'null')||[
-  P('JOSE',[4],'mt'),P('CARLOS',[3],'mt'),P('JUANFRA',[2],'mt'),P('ROCIO',[3],'t'),P('ANAHI',[5],'t'),
-  {n:'NURIA',h:{0:'t',1:'t',2:'t',5:'mt'}}];
+let per=JSON.parse(localStorage.getItem('dpq2')||'null')||['JOSE','CARLOS','JUANFRA','ROCIO','ANAHI','NURIA'].map(n=>({n,h:{}}));
 let sel=-1,turno='mt';
 const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
 function ef(k){
@@ -193,8 +190,8 @@ function pintarPer(){
   $('pd').innerHTML=p?`<p style="font-size:13px">Toca días en el calendario de arriba para poner o quitar a <b>${esc(p.n)}</b>. Pulsa otra vez su nombre para terminar.</p><div class="row">${[['m','Mañana'],['t','Tarde'],['mt','Ambas']].map(([v,l])=>`<label class="i"><input type="radio" name="tu" value="${v}" ${turno===v?'checked':''}> ${l}</label>`).join('')}</div><details ${fijos?'open':''}><summary style="font-size:13px">Turnos fijos cada semana (desde febrero de 2027)</summary>`+DS.map((d,i)=>`<div class="row"><span style="width:100px;font-size:13px">${d}</span>${[['m','Mañana'],['t','Tarde']].map(([f,l])=>`<label class="i"><input type="checkbox" data-d="${i}" data-f="${f}" ${(p.h[i]||'').includes(f)?'checked':''}> ${l}</label>`).join('')}</div>`).join('')+'</details><button type="button" class="sec" id="px">Eliminar persona</button>':'';
 }
 function guardarPer(){
-  localStorage.setItem('dpq',JSON.stringify(per));
-  if(ref)setDoc(ref,{personal:per},{merge:true}).catch(()=>{});
+  localStorage.setItem('dpq2',JSON.stringify(per));
+  if(ref)setDoc(ref,{personal2:per},{merge:true}).catch(()=>{});
   pintarPer();draw();render();
 }
 let lastTs=0,ref=null,view=new Date();view.setDate(1);let cur=null;
@@ -205,7 +202,7 @@ try{
   ref=doc(db,'cuadrante','principal');$('st').textContent='☁️ Sincronizado con Firebase';
   onSnapshot(ref,s=>{
     if(s.exists()){const v=s.data();data=v.dias||{};localStorage.setItem('dp',JSON.stringify(data));
-      if(v.personal){per=v.personal;localStorage.setItem('dpq',JSON.stringify(per));pintarPer()}draw();
+      if(v.personal2){per=v.personal2;localStorage.setItem('dpq2',JSON.stringify(per));pintarPer()}draw();
       if(v.libres){lib={...lib,...v.libres};localStorage.setItem('dpl',JSON.stringify(lib))}
       if(v.solo){solo={...solo,...v.solo};localStorage.setItem('dpm',JSON.stringify(solo))}
       if(v.formas){disc={...disc,...v.formas};localStorage.setItem('dpf',JSON.stringify(disc))}
