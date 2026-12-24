@@ -112,6 +112,13 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
 </div>
 
 <div class="card">
+  <b>Horas trabajadas :</b>
+  <div style="text-align:right;font-size:14px">Mañana 4h 30'<br>Tarde 3h 30'</div>
+  <div class="nav" style="margin-top:8px"><button type="button" class="sec" id="hp">◀</button><b id="hs" style="font-size:14px"></b><button type="button" class="sec" id="hn">▶</button></div>
+  <table id="hr" style="width:100%;border-collapse:collapse;font-size:14px"></table>
+</div>
+
+<div class="card">
   <b>Exportar a cuadrante</b>
   <div class="row">
     <label class="i"><input type="radio" name="md" value="m" checked> Por meses</label>
@@ -227,7 +234,27 @@ function save(k,m,t){
   if(ref)setDoc(ref,{dias:{[k]:{m,t,fijo:true}}},{merge:true}).catch(()=>{});
 }
 
+// Horas: 48 h por semana (lunes a sábado) menos cada mañana o tarde apuntada
+const lunes=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-wk(x));return x};
+let semana=lunes(new Date());
+const hm=n=>`${n<0?'-':''}${Math.floor(Math.abs(n)/60)}h${Math.abs(n)%60?' '+Math.abs(n)%60+"'":''}`;
+const apuntado=(t,n)=>` ${norm(t||'').split(/[\s,\/]+/).join(' ')} `.includes(` ${norm(n).trim().split(/\s+/).join(' ')} `);
+function horas(){
+  const dias=[0,1,2,3,4,5].map(i=>{const x=new Date(semana);x.setDate(x.getDate()+i);return x});
+  const f=x=>x.toLocaleDateString('es-ES',{day:'numeric',month:'short'});
+  $('hs').textContent=`${f(dias[0])} – ${f(dias[5])} ${dias[5].getFullYear()}`;
+  const c=(t,e='td')=>`<${e} style="padding:5px 2px;border-bottom:1px solid var(--bd);text-align:left">${t}</${e}>`;
+  $('hr').innerHTML='<tr>'+['Nombre','Trabajadas','Quedan de 48h'].map(t=>c(t,'th')).join('')+'</tr>'+per.map(p=>{
+    let t=0;
+    for(const x of dias){const v=ef(key(x.getFullYear(),x.getMonth(),x.getDate()));if(apuntado(v.m,p.n))t+=270;if(apuntado(v.t,p.n))t+=210}
+    return '<tr>'+c(esc(p.n))+c(hm(t))+c(`<b>${hm(2880-t)}</b>`)+'</tr>';
+  }).join('');
+}
+$('hp').onclick=()=>{semana.setDate(semana.getDate()-7);horas()};
+$('hn').onclick=()=>{semana.setDate(semana.getDate()+7);horas()};
+
 function draw(){
+  horas();
   const y=view.getFullYear(),m=view.getMonth();$('mt').textContent=MS[m]+' '+y;
   let h=DS.map(d=>`<div class="h">${d.slice(0,3)}</div>`).join('');
   const off=wk(view),n=new Date(y,m+1,0).getDate();
@@ -240,6 +267,7 @@ function draw(){
 }
 $('cal').onclick=e=>{
   const c=e.target.closest('[data-k]');if(!c)return;
+  semana=lunes(new Date(c.dataset.k+'T00:00'));horas();
   if(per[sel])return poner(c.dataset.k);
   cur=c.dataset.k;const v=ef(cur);
   $('dt').textContent=`${c.dataset.d} de ${MS[view.getMonth()]} ${view.getFullYear()}`;
