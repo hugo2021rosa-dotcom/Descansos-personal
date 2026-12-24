@@ -127,6 +127,15 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
         <button type="button" class="sec" data-f="t" style="padding:4px;font-size:11px;flex:1">Tarde</button>
       </div>
       <div style="opacity:.7;margin-top:4px">Elige el tipo y toca el día. Toca otra vez para quitarlo.</div>
+      <div style="border-top:1px solid var(--bd);margin-top:10px;padding-top:8px;display:flex;flex-direction:column;gap:5px">
+        <b>Bajas</b>
+        <select id="bn" aria-label="Nombre"></select>
+        <label>Desde <input type="date" id="bd" style="width:100%"></label>
+        <label>Hasta <input type="date" id="bh" style="width:100%"></label>
+        <select id="bt" aria-label="Turno"><option value="mt">Ambas</option><option value="m">Mañana</option><option value="t">Tarde</option></select>
+        <button type="button" id="ba">Añadir baja</button>
+        <div id="bl"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -228,6 +237,7 @@ try{
       localStorage.setItem('dp',JSON.stringify(data));
       if(v.personal2){per=v.personal2;localStorage.setItem('dpq2',JSON.stringify(per));pintarPer()}draw();
       if(v.festivos){fest={...fest,...v.festivos};localStorage.setItem('dpfe',JSON.stringify(fest));horas()}
+      if(v.bajas){bajas=v.bajas;localStorage.setItem('dpb',JSON.stringify(bajas));horas()}
       if(v.libres){lib={...lib,...v.libres};localStorage.setItem('dpl',JSON.stringify(lib))}
       if(v.solo){solo={...solo,...v.solo};localStorage.setItem('dpm',JSON.stringify(solo))}
       if(v.formas){disc={...disc,...v.formas};localStorage.setItem('dpf',JSON.stringify(disc))}
@@ -252,13 +262,14 @@ function save(k,m,t){
 const lunes=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-wk(x));return x};
 let semana=lunes(new Date(Math.max(Date.now(),new Date(2027,0,4).getTime())));
 const mesDe=l=>{const x=new Date(l);x.setDate(x.getDate()+3);return new Date(x.getFullYear(),x.getMonth(),1)};
-let mes=mesDe(semana),tipo='mt',fest=JSON.parse(localStorage.getItem('dpfe')||'{}');
+let mes=mesDe(semana),tipo='mt',fest=JSON.parse(localStorage.getItem('dpfe')||'{}'),bajas=JSON.parse(localStorage.getItem('dpb')||'[]');
 const hm=n=>`${n<0?'-':''}${Math.floor(Math.abs(n)/60)}h${Math.abs(n)%60?' '+Math.abs(n)%60+"'":''}`;
 const apuntado=(t,n)=>` ${norm(t||'').split(/[\s,\/]+/).join(' ')} `.includes(` ${norm(n).trim().split(/\s+/).join(' ')} `);
 function trabajo(x,n){
   if(wk(x)>5)return 0;
   const k=key(x.getFullYear(),x.getMonth(),x.getDate()),v=ef(k),f=fest[k]||'';
-  return (f.includes('m')||apuntado(v.m,n)?0:270)+(f.includes('t')||apuntado(v.t,n)?0:210);
+  const b=bajas.filter(q=>norm(q.n)===norm(n)&&k>=q.d&&k<=q.h).map(q=>q.f).join('')+f;
+  return (b.includes('m')||apuntado(v.m,n)?0:270)+(b.includes('t')||apuntado(v.t,n)?0:210);
 }
 function festivos(){
   const y=mes.getFullYear(),m=mes.getMonth();$('ft').textContent=MS[m]+' '+y;
@@ -270,8 +281,20 @@ function festivos(){
   $('fc').innerHTML=h;
   $('fm2').querySelectorAll('button').forEach(q=>q.style.outline=q.dataset.f===tipo?'3px solid var(--ac)':'');
 }
+function pintarBajas(){
+  const sel=$('bn').value;
+  $('bn').innerHTML=per.map(p=>`<option>${esc(p.n)}</option>`).join('');
+  if(per.some(p=>p.n===sel))$('bn').value=sel;
+  const f=k=>k.split('-').reverse().join('/');
+  $('bl').innerHTML=bajas.map((q,i)=>`<div style="display:flex;gap:4px;align-items:center;margin-top:4px"><span style="flex:1"><b>${esc(q.n)}</b><br>${f(q.d)}${q.h!==q.d?' – '+f(q.h):''} · ${{m:'Mañana',t:'Tarde',mt:'Ambas'}[q.f]}</span><button type="button" class="sec" data-b="${i}" aria-label="Quitar baja" style="padding:2px 8px">✕</button></div>`).join('');
+}
+function guardarBajas(){
+  localStorage.setItem('dpb',JSON.stringify(bajas));
+  if(ref)setDoc(ref,{bajas},{merge:true}).catch(()=>{});
+  horas();
+}
 function horas(){
-  festivos();
+  festivos();pintarBajas();
   const dias=[0,1,2,3,4,5].map(i=>{const x=new Date(semana);x.setDate(x.getDate()+i);return x});
   const f=x=>x.toLocaleDateString('es-ES',{day:'numeric',month:'short'});
   $('hs').textContent=`${f(dias[0])} – ${f(dias[5])} ${dias[5].getFullYear()}`;
@@ -295,6 +318,14 @@ $('fc').onclick=e=>{
   if(ref)setDoc(ref,{festivos:{[k]:fest[k]}},{merge:true}).catch(()=>{});
   horas();
 };
+
+$('ba').onclick=()=>{
+  const n=$('bn').value,d=$('bd').value,h=$('bh').value||d;
+  if(!n||!d||h<d)return alert('Elige el nombre y las fechas (Hasta no puede ser antes que Desde).');
+  bajas.push({n,d,h,f:$('bt').value});$('bd').value=$('bh').value='';
+  semana=lunes(new Date(d+'T00:00'));mes=mesDe(semana);guardarBajas();
+};
+$('bl').onclick=e=>{const x=e.target.closest('[data-b]');if(x&&confirm('¿Quitar esta baja?')){bajas.splice(+x.dataset.b,1);guardarBajas()}};
 
 function draw(){
   horas();
