@@ -115,7 +115,20 @@ td .x{display:block;font-weight:500}td .x small{opacity:.55;font-size:10px}
   <b>Horas trabajadas :</b>
   <div style="text-align:right;font-size:14px">Mañana 4h 30'<br>Tarde 3h 30'</div>
   <div class="nav" style="margin-top:8px"><button type="button" class="sec" id="hp">◀</button><b id="hs" style="font-size:14px"></b><button type="button" class="sec" id="hn">▶</button></div>
-  <table id="hr" style="width:100%;border-collapse:collapse;font-size:14px"></table>
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+    <div style="flex:1 1 280px;overflow-x:auto"><table id="hr" style="width:100%;border-collapse:collapse;font-size:14px"></table></div>
+    <div style="width:210px;margin-left:auto;font-size:12px">
+      <b>Festivos</b>
+      <div class="nav"><button type="button" class="sec" id="fp" style="padding:2px 8px">◀</button><b id="ft"></b><button type="button" class="sec" id="fn2" style="padding:2px 8px">▶</button></div>
+      <div id="fc" style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center"></div>
+      <div id="fm2" style="display:flex;gap:3px;margin-top:6px">
+        <button type="button" class="sec" data-f="mt" style="padding:4px;font-size:11px;flex:1">Completo</button>
+        <button type="button" class="sec" data-f="m" style="padding:4px;font-size:11px;flex:1">Mañana</button>
+        <button type="button" class="sec" data-f="t" style="padding:4px;font-size:11px;flex:1">Tarde</button>
+      </div>
+      <div style="opacity:.7;margin-top:4px">Elige el tipo y toca el día. Toca otra vez para quitarlo.</div>
+    </div>
+  </div>
 </div>
 
 <div class="card">
@@ -214,6 +227,7 @@ try{
         setDoc(ref,{dias:vacios,copia1:copia,limpieza1:true},{merge:true}).catch(()=>{});}
       localStorage.setItem('dp',JSON.stringify(data));
       if(v.personal2){per=v.personal2;localStorage.setItem('dpq2',JSON.stringify(per));pintarPer()}draw();
+      if(v.festivos){fest={...fest,...v.festivos};localStorage.setItem('dpfe',JSON.stringify(fest));horas()}
       if(v.libres){lib={...lib,...v.libres};localStorage.setItem('dpl',JSON.stringify(lib))}
       if(v.solo){solo={...solo,...v.solo};localStorage.setItem('dpm',JSON.stringify(solo))}
       if(v.formas){disc={...disc,...v.formas};localStorage.setItem('dpf',JSON.stringify(disc))}
@@ -236,22 +250,51 @@ function save(k,m,t){
 
 // Horas: 48 h por semana (lunes a sábado) menos cada mañana o tarde apuntada
 const lunes=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-wk(x));return x};
-let semana=lunes(new Date());
+let semana=lunes(new Date(Math.max(Date.now(),new Date(2027,0,4).getTime())));
+const mesDe=l=>{const x=new Date(l);x.setDate(x.getDate()+3);return new Date(x.getFullYear(),x.getMonth(),1)};
+let mes=mesDe(semana),tipo='mt',fest=JSON.parse(localStorage.getItem('dpfe')||'{}');
 const hm=n=>`${n<0?'-':''}${Math.floor(Math.abs(n)/60)}h${Math.abs(n)%60?' '+Math.abs(n)%60+"'":''}`;
 const apuntado=(t,n)=>` ${norm(t||'').split(/[\s,\/]+/).join(' ')} `.includes(` ${norm(n).trim().split(/\s+/).join(' ')} `);
+function trabajo(x,n){
+  if(wk(x)>5)return 0;
+  const k=key(x.getFullYear(),x.getMonth(),x.getDate()),v=ef(k),f=fest[k]||'';
+  return (f.includes('m')||apuntado(v.m,n)?0:270)+(f.includes('t')||apuntado(v.t,n)?0:210);
+}
+function festivos(){
+  const y=mes.getFullYear(),m=mes.getMonth();$('ft').textContent=MS[m]+' '+y;
+  let h=['L','M','X','J','V','S','D'].map(d=>`<b>${d}</b>`).join('')+'<span></span>'.repeat(wk(mes));
+  for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
+    const k=key(y,m,d),f=fest[k]||'',c={mt:'#e53935;color:#fff',m:'#ffb74d;color:#000',t:'#90caf9;color:#000'}[f];
+    h+=`<button type="button" class="sec" data-k="${k}" style="padding:3px 0;font-size:11px${c?';background:'+c:''}">${d}${f==='m'||f==='t'?'<small>'+f.toUpperCase()+'</small>':''}</button>`;
+  }
+  $('fc').innerHTML=h;
+  $('fm2').querySelectorAll('button').forEach(q=>q.style.outline=q.dataset.f===tipo?'3px solid var(--ac)':'');
+}
 function horas(){
+  festivos();
   const dias=[0,1,2,3,4,5].map(i=>{const x=new Date(semana);x.setDate(x.getDate()+i);return x});
   const f=x=>x.toLocaleDateString('es-ES',{day:'numeric',month:'short'});
   $('hs').textContent=`${f(dias[0])} – ${f(dias[5])} ${dias[5].getFullYear()}`;
   const c=(t,e='td')=>`<${e} style="padding:5px 2px;border-bottom:1px solid var(--bd);text-align:left">${t}</${e}>`;
-  $('hr').innerHTML='<tr>'+['Nombre','Horas libradas','Horas trabajadas'].map(t=>c(t,'th')).join('')+'</tr>'+per.map(p=>{
-    let t=0;
-    for(const x of dias){const v=ef(key(x.getFullYear(),x.getMonth(),x.getDate()));if(apuntado(v.m,p.n))t+=270;if(apuntado(v.t,p.n))t+=210}
-    return '<tr>'+c(esc(p.n))+c(hm(t))+c(`<b>${hm(2880-t)}</b>`)+'</tr>';
+  $('hr').innerHTML='<tr>'+['Nombre','Horas trabajadas',`Horas trabajadas en el mes (${MS[mes.getMonth()]})`].map(t=>c(t,'th')).join('')+'</tr>'+per.map(p=>{
+    const s=dias.reduce((a,x)=>a+trabajo(x,p.n),0);
+    let t=0;for(const x=new Date(mes);x.getMonth()===mes.getMonth();x.setDate(x.getDate()+1))t+=trabajo(x,p.n);
+    return '<tr>'+c(esc(p.n))+c(`<b>${hm(s)}</b>`)+c(`<b>${hm(t)}</b>`)+'</tr>';
   }).join('');
 }
-$('hp').onclick=()=>{semana.setDate(semana.getDate()-7);horas()};
-$('hn').onclick=()=>{semana.setDate(semana.getDate()+7);horas()};
+$('hp').onclick=()=>{semana.setDate(semana.getDate()-7);mes=mesDe(semana);horas()};
+$('hn').onclick=()=>{semana.setDate(semana.getDate()+7);mes=mesDe(semana);horas()};
+
+const irMes=n=>{mes=new Date(mes.getFullYear(),mes.getMonth()+n,1);const x=new Date(mes);if(wk(x)>2)x.setDate(x.getDate()+7);semana=lunes(x);horas()};
+$('fp').onclick=()=>irMes(-1);$('fn2').onclick=()=>irMes(1);
+$('fm2').onclick=e=>{const x=e.target.closest('[data-f]');if(x){tipo=x.dataset.f;festivos()}};
+$('fc').onclick=e=>{
+  const x=e.target.closest('[data-k]');if(!x)return;
+  const k=x.dataset.k;fest[k]=fest[k]===tipo?'':tipo;semana=lunes(new Date(k+'T00:00'));
+  localStorage.setItem('dpfe',JSON.stringify(fest));
+  if(ref)setDoc(ref,{festivos:{[k]:fest[k]}},{merge:true}).catch(()=>{});
+  horas();
+};
 
 function draw(){
   horas();
@@ -267,7 +310,7 @@ function draw(){
 }
 $('cal').onclick=e=>{
   const c=e.target.closest('[data-k]');if(!c)return;
-  semana=lunes(new Date(c.dataset.k+'T00:00'));horas();
+  semana=lunes(new Date(c.dataset.k+'T00:00'));mes=new Date(view);horas();
   if(per[sel])return poner(c.dataset.k);
   cur=c.dataset.k;const v=ef(cur);
   $('dt').textContent=`${c.dataset.d} de ${MS[view.getMonth()]} ${view.getFullYear()}`;
